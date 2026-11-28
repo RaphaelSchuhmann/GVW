@@ -138,7 +138,11 @@ public class BugReportService {
 
     dbService.insert("bug_reports", bugReport);
 
-    notifyAdmins();
+    try {
+      notifyAdmins();
+    } catch (Exception e) {
+      log.error("Failed to notify admins about the new bug report", e);
+    }
 
     sseService.sendRefresh("BUG");
   }

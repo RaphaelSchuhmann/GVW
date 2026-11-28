@@ -15,6 +15,7 @@ import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.UserReportMetaData;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -119,7 +120,9 @@ class BugReportServiceTest {
     AddBugReportRequestDTO request =
         new AddBugReportRequestDTO(
             "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
-    when(dbService.findByQuery(eq("users"), anyMap(), eq(User.class))).thenReturn(List.of(admin));
+    when(dbService.findByQuery(
+            eq("users"), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
+        .thenReturn(List.of(admin));
 
     bugReportService.addBugReport(request, "user-1");
 
@@ -135,7 +138,9 @@ class BugReportServiceTest {
     AddBugReportRequestDTO request =
         new AddBugReportRequestDTO(
             "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
-    when(dbService.findByQuery(eq("users"), anyMap(), eq(User.class))).thenReturn(List.of());
+    when(dbService.findByQuery(
+            eq("users"), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
+        .thenReturn(List.of());
 
     bugReportService.addBugReport(request, "user-1");
 
@@ -153,7 +158,8 @@ class BugReportServiceTest {
     AddBugReportRequestDTO request =
         new AddBugReportRequestDTO(
             "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
-    when(dbService.findByQuery(eq("users"), anyMap(), eq(User.class)))
+    when(dbService.findByQuery(
+            eq("users"), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
         .thenReturn(List.of(admin, secondAdmin));
 
     bugReportService.addBugReport(request, "user-1");
@@ -176,7 +182,8 @@ class BugReportServiceTest {
     AddBugReportRequestDTO request =
         new AddBugReportRequestDTO(
             "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
-    when(dbService.findByQuery(eq("users"), anyMap(), eq(User.class)))
+    when(dbService.findByQuery(
+            eq("users"), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
         .thenReturn(List.of(admin, secondAdmin));
     doThrow(new RuntimeException("Mail error"))
         .when(mailService)
@@ -213,7 +220,9 @@ class BugReportServiceTest {
     AddBugReportRequestDTO request =
         new AddBugReportRequestDTO(
             "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
-    when(dbService.findByQuery(eq("users"), anyMap(), eq(User.class))).thenReturn(List.of(admin));
+    when(dbService.findByQuery(
+            eq("users"), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
+        .thenReturn(List.of(admin));
     doThrow(new RuntimeException("Mail error"))
         .when(mailService)
         .sendMail(anyString(), anyString(), anyString(), anyMap());
