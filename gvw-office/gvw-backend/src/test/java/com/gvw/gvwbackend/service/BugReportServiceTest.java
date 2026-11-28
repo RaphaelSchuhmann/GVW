@@ -10,6 +10,8 @@ import com.gvw.gvwbackend.dto.response.BugReportResponseDTO;
 import com.gvw.gvwbackend.exception.BadRequestException;
 import com.gvw.gvwbackend.exception.NotFoundException;
 import com.gvw.gvwbackend.model.BugReport;
+import com.gvw.gvwbackend.model.Role;
+import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.UserReportMetaData;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -35,6 +37,8 @@ class BugReportServiceTest {
 
   private BugReport bugReport;
 
+  private User admin;
+
   @BeforeEach
   void setUp() {
     UserReportMetaData metaData = new UserReportMetaData();
@@ -52,6 +56,10 @@ class BugReportServiceTest {
     bugReport.setSeverity("high");
     bugReport.setStepsToReproduce("Step 1, Step 2");
     bugReport.setMetaData(metaData);
+
+    admin = new User();
+    admin.setEmail("admin@example.com");
+    admin.setRole(Role.ADMIN);
   }
 
   @Test
@@ -111,12 +119,74 @@ class BugReportServiceTest {
     AddBugReportRequestDTO request =
         new AddBugReportRequestDTO(
             "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
-    when(userService.resolveUserIdToEmail("user-1")).thenReturn("test@example.com");
+    when(dbService.findByQuery(eq("users"), anyMap(), eq(User.class))).thenReturn(List.of(admin));
 
     bugReportService.addBugReport(request, "user-1");
 
     verify(dbService).insert(eq("bug_reports"), any(BugReport.class));
-    verify(mailService).sendMail(eq("test@example.com"), anyString(), anyString(), anyMap());
+    verify(mailService)
+        .sendMail(
+            eq("admin@example.com"), eq("GVW-Office: Neuer Bug gemeldet"), eq("newBug"), anyMap());
+    verify(sseService).sendRefresh("BUG");
+  }
+
+  @Test
+  void addBugReport_NoAdmins_NoMailSent() {
+    AddBugReportRequestDTO request =
+        new AddBugReportRequestDTO(
+            "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
+    when(dbService.findByQuery(eq("users"), anyMap(), eq(User.class))).thenReturn(List.of());
+
+    bugReportService.addBugReport(request, "user-1");
+
+    verify(dbService).insert(eq("bug_reports"), any(BugReport.class));
+    verify(mailService, never()).sendMail(anyString(), anyString(), anyString(), anyMap());
+    verify(sseService).sendRefresh("BUG");
+  }
+
+  @Test
+  void addBugReport_MultipleAdmins_NotifiesEach() {
+    User secondAdmin = new User();
+    secondAdmin.setEmail("admin2@example.com");
+    secondAdmin.setRole(Role.ADMIN);
+
+    AddBugReportRequestDTO request =
+        new AddBugReportRequestDTO(
+            "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
+    when(dbService.findByQuery(eq("users"), anyMap(), eq(User.class)))
+        .thenReturn(List.of(admin, secondAdmin));
+
+    bugReportService.addBugReport(request, "user-1");
+
+    verify(mailService)
+        .sendMail(
+            eq("admin@example.com"), eq("GVW-Office: Neuer Bug gemeldet"), eq("newBug"), anyMap());
+    verify(mailService)
+        .sendMail(
+            eq("admin2@example.com"), eq("GVW-Office: Neuer Bug gemeldet"), eq("newBug"), anyMap());
+    verify(sseService).sendRefresh("BUG");
+  }
+
+  @Test
+  void addBugReport_OneAdminMailFails_OthersStillNotified() {
+    User secondAdmin = new User();
+    secondAdmin.setEmail("admin2@example.com");
+    secondAdmin.setRole(Role.ADMIN);
+
+    AddBugReportRequestDTO request =
+        new AddBugReportRequestDTO(
+            "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
+    when(dbService.findByQuery(eq("users"), anyMap(), eq(User.class)))
+        .thenReturn(List.of(admin, secondAdmin));
+    doThrow(new RuntimeException("Mail error"))
+        .when(mailService)
+        .sendMail(eq("admin@example.com"), anyString(), anyString(), anyMap());
+
+    assertDoesNotThrow(() -> bugReportService.addBugReport(request, "user-1"));
+
+    verify(mailService)
+        .sendMail(
+            eq("admin2@example.com"), eq("GVW-Office: Neuer Bug gemeldet"), eq("newBug"), anyMap());
     verify(sseService).sendRefresh("BUG");
   }
 
@@ -139,11 +209,11 @@ class BugReportServiceTest {
   }
 
   @Test
-  void addBugReport_MailFailure_LogsWarning() {
+  void addBugReport_AdminMailFailure_StillSucceeds() {
     AddBugReportRequestDTO request =
         new AddBugReportRequestDTO(
             "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
-    when(userService.resolveUserIdToEmail("user-1")).thenReturn("test@example.com");
+    when(dbService.findByQuery(eq("users"), anyMap(), eq(User.class))).thenReturn(List.of(admin));
     doThrow(new RuntimeException("Mail error"))
         .when(mailService)
         .sendMail(anyString(), anyString(), anyString(), anyMap());

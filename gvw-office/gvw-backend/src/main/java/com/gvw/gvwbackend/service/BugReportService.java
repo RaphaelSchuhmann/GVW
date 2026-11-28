@@ -8,6 +8,8 @@ import com.gvw.gvwbackend.exception.ErrorAction;
 import com.gvw.gvwbackend.exception.ErrorDomain;
 import com.gvw.gvwbackend.exception.NotFoundException;
 import com.gvw.gvwbackend.model.BugReport;
+import com.gvw.gvwbackend.model.Role;
+import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.UserReportMetaData;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -103,12 +105,8 @@ public class BugReportService {
    * Creates a new bug report.
    *
    * <p>The report is stored together with metadata describing the client environment. After
-   * successful creation:
-   *
-   * <ul>
-   *   <li>The reporting user receives an email confirmation.
-   *   <li>Connected clients are notified through SSE.
-   * </ul>
+   * successful creation, all administrators are notified by email and connected clients receive an
+   * SSE refresh event.
    *
    * <p>Email failures are intentionally ignored because a failed notification should not prevent a
    * valid bug report from being stored.
@@ -140,15 +138,7 @@ public class BugReportService {
 
     dbService.insert("bug_reports", bugReport);
 
-    String email = userService.resolveUserIdToEmail(userId);
-
-    if (!email.isBlank()) {
-      try {
-        mailService.sendMail(email, "GVW-Office: Neuer Bug gemeldet", "newBug", Map.of());
-      } catch (RuntimeException ex) {
-        log.warn("Failed to send new bug notification email: ", ex);
-      }
-    }
+    notifyAdmins();
 
     sseService.sendRefresh("BUG");
   }
@@ -175,5 +165,40 @@ public class BugReportService {
     dbService.delete("bug_reports", bugReport.getId(), bugReport.getRev());
 
     sseService.sendRefresh("BUG");
+  }
+
+  /**
+   * Notifies all administrators about a newly submitted bug report.
+   *
+   * <p>Looks up every user with the {@link Role#ADMIN} role and sends each one a notification
+   * email. Failures for individual admins are logged and do not affect the remaining notifications
+   * or the caller.
+   */
+  private void notifyAdmins() {
+    List<User> admins =
+        dbService.findByQuery("users", Map.of("selector", Map.of("role", Role.ADMIN)), User.class);
+
+    if (admins == null || admins.isEmpty()) {
+      log.debug("No admins found while adding a bug report");
+      return;
+    }
+
+    admins.forEach(this::sendEmailToAdmin);
+  }
+
+  /**
+   * Sends the new-bug-report notification email to a single administrator.
+   *
+   * <p>Email failures are caught and logged so one unreachable address does not prevent notifying
+   * the other admins.
+   *
+   * @param admin administrator to notify
+   */
+  private void sendEmailToAdmin(User admin) {
+    try {
+      mailService.sendMail(admin.getEmail(), "GVW-Office: Neuer Bug gemeldet", "newBug", Map.of());
+    } catch (Exception e) {
+      log.error("Failed to send bug report notification to admin {}", e);
+    }
   }
 }
