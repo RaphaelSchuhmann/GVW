@@ -57,4 +57,4 @@ GVW is actively developed. Projects are continuously evolving as new features, i
 
 ## License
 
-License This project is released under the GPLv3 License. See (LICENSE)[] for details.
+License This project is released under the GPLv3 License.
