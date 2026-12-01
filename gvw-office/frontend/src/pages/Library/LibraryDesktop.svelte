@@ -300,12 +300,12 @@
 
 <ContextMenu bind:open={menu.data.open} x={menu.data.x} y={menu.data.y}>
     <Button type="contextMenu"
-            onclick={async () =>  await route(`/library/details?id=${menu.data.activeId}&editing=false`)}>
+            onclick={async () =>  await route(`/library/details?id=${menu.data.activeId}&editing=false`, { resetFilters: false })}>
         Details
     </Button>
     {#if user.role === "board_member" || user.role === "admin"}
         <Button type="contextMenu"
-                onclick={async () =>  await route(`/library/details?id=${menu.data.activeId}&editing=true`)}>
+                onclick={async () =>  await route(`/library/details?id=${menu.data.activeId}&editing=true`, { resetFilters: false })}>
             Bearbeiten
         </Button>
         <Button type="contextMenu" fontColor="text-gv-delete" onclick={startDeleteScore}>Löschen</Button>

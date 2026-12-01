@@ -197,7 +197,7 @@
         try {
             await fetchAndSetRaw();
         } finally {
-            await route("/library");
+            await route("/library", { resetFilters: false });
         }
     }
 

@@ -10,6 +10,7 @@
     import {getFullScore, scoreExists} from "../../services/libraryService.svelte.js";
     import { addToast } from "../../stores/toasts.svelte.js";
     import GlobalLoader from "../../components/GlobalLoader.svelte";
+    import { untrack } from "svelte";
 
     const hash = window.location.hash;
     const queryString = hash.split("?")[1];
@@ -39,7 +40,7 @@
             }
 
             if (!scoreId) {
-                await route("/library");
+                await route("/library", { resetFilters: false });
                 return;
             }
 
@@ -48,7 +49,7 @@
             const result = await getFullScore(scoreId);
 
             if (!result) {
-                await route("/library");
+                await route("/library", { resetFilters: false });
                 return;
             }
 
@@ -64,7 +65,7 @@
     $effect(() => {
         const _trigger = lastRefresh.SCORES;
 
-        if (!ready || isDeleting) return;
+        if (!untrack(() => ready || isDeleting)) return;
 
         (async () => {
             const exists = await scoreExists(scoreId);
@@ -76,7 +77,7 @@
                 });
 
                 await fetchAndSetRaw();
-                await route("/library");
+                await route("/library", { resetFilters: false });
             }
         })();
     });

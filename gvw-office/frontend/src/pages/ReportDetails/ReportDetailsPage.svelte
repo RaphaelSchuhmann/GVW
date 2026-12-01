@@ -1,17 +1,17 @@
 <script>
     import { viewport } from "../../stores/viewport.svelte";
     import { fetchAndSetRaw } from "../../services/filterService.svelte";
-
-    import ReportDetailsDesktop from "./ReportDetailsDesktop.svelte";
     import { auth } from "../../stores/auth.svelte";
     import { lastRefresh } from "../../stores/sseStore.svelte.js";
-    import Spinner from "../../components/Spinner.svelte";
     import { user } from "../../stores/user.svelte.js";
-    import { push } from "svelte-spa-router";
     import { getReport, reportExists } from "../../services/reportService.svelte.js";
     import { addToast } from "../../stores/toasts.svelte.js";
     import { editorMetadataStore } from "../../stores/textEditorStore.svelte.js";
+    import { route } from "../../services/utils.js";
+
+    import ReportDetailsDesktop from "./ReportDetailsDesktop.svelte";
     import GlobalLoader from "../../components/GlobalLoader.svelte";
+    import { untrack } from "svelte";
 
     const hash = window.location.hash;
     const queryString = hash.split("?")[1];
@@ -27,15 +27,15 @@
 
         (async () => {
             if (user.role !== "admin" && user.role !== "board_member" && user.role !== "secretary") {
-                await push("/dashboard");
+                await route("/dashboard");
             }
 
             // Note that this editor is intended for desktop only!
             if (viewport.isMobile) {
-                await push("/reports");
+                await route("/reports", { resetFilters: false });
                 return;
             } else if (!reportId) {
-                await push("/reports");
+                await route("/reports", { resetFilters: false });
                 return;
             }
 
@@ -65,7 +65,7 @@
     $effect(() => {
         const _trigger = lastRefresh.REPORTS;
 
-        if (!ready) return;
+        if (!untrack(() => ready)) return;
 
         (async () => {
             const exists = await reportExists(reportId);
@@ -77,7 +77,7 @@
                 });
 
                 await fetchAndSetRaw();
-                await push("/reports");
+                await route("/reports", { resetFilters: false });
             }
         })
     })

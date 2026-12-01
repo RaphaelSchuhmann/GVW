@@ -22,7 +22,7 @@
 
     async function openReport() {
         if (isMobile) return;
-        await route(`/reports/details?id=${id}`);
+        await route(`/reports/details?id=${id}`, { resetFilters: false });
     }
 </script>
 

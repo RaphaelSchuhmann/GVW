@@ -4,8 +4,6 @@
     import DashboardMobile from "./DashboardMobile.svelte";
     import { ensureUserData } from "../../services/userService.svelte";
     import { auth } from "../../stores/auth.svelte";
-    import { user } from "../../stores/user.svelte";
-    import Spinner from "../../components/Spinner.svelte";
     import { lastRefresh } from "../../stores/sseStore.svelte.js";
     import { untrack } from "svelte";
     import { loadDashboardData } from "../../services/dashboardService.svelte.js";
@@ -30,7 +28,7 @@
         const _scoreTrigger = lastRefresh.SCORES;
         const _settingsTrigger = lastRefresh.SETTINGS;
 
-        if (!ready) return;
+        if (!untrack(() => ready)) return;
 
         untrack(() => {
             loadDashboardData();

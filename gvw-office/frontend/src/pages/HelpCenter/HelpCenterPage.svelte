@@ -4,13 +4,13 @@
     import HelpCenterMobile from "./HelpCenterMobile.svelte";
     import { ensureUserData } from "../../services/userService.svelte.js";
     import { auth } from "../../stores/auth.svelte.js";
-    import Spinner from "../../components/Spinner.svelte";
     import { lastRefresh } from "../../stores/sseStore.svelte.js";
     import { getArticles, categoryExists, articleExists } from "../../services/helpCenterService.svelte.js";
     import { helpCenterStore } from "../../stores/helpCenterStore.svelte.js";
     import { editorMetadataStore } from "../../stores/textEditorStore.svelte.js";
     import { addToast } from "../../stores/toasts.svelte.js";
     import GlobalLoader from "../../components/GlobalLoader.svelte";
+    import { untrack } from "svelte";
 
     let ready = $state(false);
 
@@ -29,7 +29,7 @@
         const _trigger = lastRefresh.HELP_CENTER;
         const _triggerStore = helpCenterStore.activeCategory;
 
-        if (!ready) return;
+        if (!untrack(() => ready)) return;
 
         (async () => {
             await getArticles();

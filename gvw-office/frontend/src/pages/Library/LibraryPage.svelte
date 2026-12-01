@@ -2,14 +2,12 @@
     import { viewport } from "../../stores/viewport.svelte";
     import { ensureUserData } from "../../services/userService.svelte";
     import { fetchAndSetRaw, init } from "../../services/filterService.svelte";
-
-    import LibraryDesktop from "./LibraryDesktop.svelte";
-    import LibraryMobile from "./LibraryMobile.svelte";
     import { auth } from "../../stores/auth.svelte";
     import { lastRefresh } from "../../stores/sseStore.svelte.js";
     import { untrack } from "svelte";
-    import Spinner from "../../components/Spinner.svelte";
-    import { user } from "../../stores/user.svelte.js";
+
+    import LibraryDesktop from "./LibraryDesktop.svelte";
+    import LibraryMobile from "./LibraryMobile.svelte";
     import GlobalLoader from "../../components/GlobalLoader.svelte";
 
     let ready = $state(false);
@@ -27,7 +25,7 @@
     $effect(() => {
         const _trigger = lastRefresh.SCORES;
 
-        if (!ready) return;
+        if (!untrack(() => ready)) return;
 
         untrack(() => {
             fetchAndSetRaw();

@@ -155,10 +155,14 @@ export function generateUUID() {
  *
  * @async
  * @param {string} route - The target route path or URL to navigate to.
+ * @param {Object} options - The options for the routing.
+ * @param {boolean} options.resetFilters - reset filters on route
  * @returns {Promise<void>} Resolves when the route navigation completes.
  */
-export async function route(route) {
-    if (filterServiceStore.pageKey) {
+export async function route(route, options = {}) {
+    const { resetFilters = true } = options;
+
+    if (filterServiceStore.pageKey && resetFilters) {
         const entry = filterRegistry[filterServiceStore.pageKey];
 
         entry.filterState.search = "";

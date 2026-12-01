@@ -11,6 +11,7 @@
     import EventDetailsDesktop from "./EventDetailsDesktop.svelte";
     import EventDetailsMobile from "./EventDetailsMobile.svelte";
     import GlobalLoader from "../../components/GlobalLoader.svelte";
+    import { untrack } from "svelte";
 
     const hash = window.location.hash;
     const queryString = hash.split("?")[1];
@@ -33,11 +34,11 @@
         if (isEditing && (user.role !== "board_member" && user.role !== "admin")) isEditing = false;
 
         if (!eventId) {
-            route("/events");
+            route("/events", { resetFilters: false });
         } else if (eventsStore.raw.length === 0) {
             init("events");
         } else if (!eventData) {
-            route("/events");
+            route("/events", { resetFilters: false });
         }
 
         ready = true;
@@ -48,7 +49,7 @@
     $effect(() => {
         const _trigger = lastRefresh.EVENTS;
 
-        if (!ready || isDeleting) return;
+        if (!untrack(() => ready || isDeleting)) return;
 
         (async () => {
             const exists = await eventExists(eventId);
@@ -60,7 +61,7 @@
                 });
 
                 await fetchAndSetRaw();
-                await route("/events");
+                await route("/events", { resetFilters: false });
             }
         })();
     });

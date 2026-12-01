@@ -2,15 +2,14 @@
     import { viewport } from "../../stores/viewport.svelte";
     import { ensureUserData } from "../../services/userService.svelte";
     import { fetchAndSetRaw, init } from "../../services/filterService.svelte";
-
-    import ReportsDesktop from "./ReportsDesktop.svelte";
-    import ReportsMobile from "./ReportsMobile.svelte";
     import { auth } from "../../stores/auth.svelte";
     import { lastRefresh } from "../../stores/sseStore.svelte.js";
     import { untrack } from "svelte";
-    import Spinner from "../../components/Spinner.svelte";
     import { user } from "../../stores/user.svelte.js";
     import { push } from "svelte-spa-router";
+
+    import ReportsDesktop from "./ReportsDesktop.svelte";
+    import ReportsMobile from "./ReportsMobile.svelte";
     import GlobalLoader from "../../components/GlobalLoader.svelte";
 
     let ready = $state(false);
@@ -33,7 +32,7 @@
     $effect(() => {
         const _trigger = lastRefresh.REPORTS;
 
-        if (!ready) return;
+        if (!untrack(() => ready)) return;
 
         untrack(() => {
             fetchAndSetRaw();

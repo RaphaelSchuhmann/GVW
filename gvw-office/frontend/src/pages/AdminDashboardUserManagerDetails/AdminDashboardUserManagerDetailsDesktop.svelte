@@ -129,7 +129,7 @@
      */
     async function routeToUserManager() {
         await fetchAndSetRaw();
-        await route("/admin/userManagement");
+        await route("/admin/userManagement", { resetFilters: false });
     }
 
     function startDeleting() {
@@ -159,7 +159,7 @@
 <ConfirmDeleteModal expectedInput={userData.name} id={userData.id}
                     title="Benutzer löschen" subTitle="Sind Sie sich sicher das Sie diesen Benutzer löschen möchten?"
                     action="deleteUser"
-                    onClose={async () => {await route("/admin/userManagement"); await fetchAndSetRaw();}}
+                    onClose={routeToUserManager}
                     onCancel={disableIsDeleting}
                     bind:this={confirmDeleteUserModal}
 />

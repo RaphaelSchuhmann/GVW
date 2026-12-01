@@ -126,12 +126,12 @@
 
 <ContextMenu bind:open={menu.data.open} x={menu.data.x} y={menu.data.y}>
     <Button type="contextMenu"
-            onclick={async () =>  await route(`/events/details?id=${menu.data.activeId}&editing=false`)}>
+            onclick={async () =>  await route(`/events/details?id=${menu.data.activeId}&editing=false`, { resetFilters: false })}>
         Details
     </Button>
     {#if user.role === "board_member" || user.role === "admin"}
         <Button type="contextMenu"
-                onclick={async () =>  await route(`/events/details?id=${menu.data.activeId}&editing=true`)}>
+                onclick={async () =>  await route(`/events/details?id=${menu.data.activeId}&editing=true`, { resetFilters: false })}>
             Bearbeiten
         </Button>
         <Button type="contextMenu" onclick={handleSwitchStatus}>Status ändern</Button>
@@ -177,8 +177,7 @@
             <Filter options={["Alle Typen", "Proben", "Meeting", "Konzerte", "Sonstiges"]} page="events" />
         </div>
 
-        <FilterTabBar contents={["Bevorstehend", "Abgeschlossen"]} selected="Bevorstehend" marginTop="5"
-                      page="events" />
+        <FilterTabBar selected="Bevorstehend" marginTop="5" page="events" />
 
         <div class="flex-1 min-h-0 overflow-y-auto mt-5">
             {#if eventsStore.display.length > 0}

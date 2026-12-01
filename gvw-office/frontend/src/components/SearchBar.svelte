@@ -35,8 +35,17 @@
 
     let usedPlaceholder = config?.search?.placeholder ?? placeholder;
 
+    let setValueCalled = false;
+
+    $effect(() => {
+       if (!entry || !entry.filterState || setValueCalled) return;
+       searchEl.value = entry.filterState.search;
+       setValueCalled = true;
+    });
+
     /**
-     * Handles search input with debouncing
+     * Handles search input with debouncing.
+     * @param {Event} event - The input event
      */
     function handleInput(event) {
         const value = event.target.value;
@@ -53,7 +62,6 @@
             await performDeepSearch(value);
         }, 800);
     }
-
     /**
      * Performs a deepSearch if enabled in the filterRegistry.
      *

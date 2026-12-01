@@ -67,7 +67,7 @@
             <div
                 class="flex flex-col gap-4 overflow-y-auto overflow-x-hidden">
                 {#each eventsStore.display as event (event.id)}
-                    <button onclick={async () => { await route(`/events/details?id=${event.id}&editing=false`) }}>
+                    <button onclick={async () => { await route(`/events/details?id=${event.id}&editing=false`, { resetFilters: false }) }}>
                         <Card>
                             <div class="flex items-center w-full">
                                 <p class="text-gv-dark-text text-dt-5 max-w-3/4 text-nowrap truncate">{event.title}</p>

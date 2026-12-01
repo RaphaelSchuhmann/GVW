@@ -2,7 +2,6 @@
     import ToastStack from "../../components/ToastStack.svelte";
     import DesktopSidebar from "../../components/DesktopSidebar.svelte";
     import Button from "../../components/Button.svelte";
-    import { push } from "svelte-spa-router";
     import Spinner from "../../components/Spinner.svelte";
     import TextEditor from "../../components/TextEditor/TextEditor.svelte";
     import InfoViewer from "../../components/TextEditor/InfoViewer.svelte";
@@ -15,6 +14,7 @@
     } from "../../services/reportService.svelte.js";
     import { user } from "../../stores/user.svelte.js";
     import { pendingImages, previewUrls } from "../../services/textEditorService.svelte.js";
+    import { route } from "../../services/utils.js";
 
     let {
         reportData,
@@ -151,7 +151,7 @@
             </div>
             <div class="flex items-center justify-start gap-2 ml-auto">
                 {#if !isEditing}
-                    <Button type="secondary" padding="3" onclick={async () => await push("/reports")}>
+                    <Button type="secondary" padding="3" onclick={async () => await route("/reports", { resetFilters: false })}>
                         <span class="material-symbols-rounded text-icon-dt-6 text-gv-dark-text">arrow_back</span>
                         <p class="text-dt-6 text-gv-dark-text ml-2">Zurück</p>
                     </Button>

@@ -12,6 +12,7 @@
     import AdminDashboardUserManagerDetailsDesktop from "./AdminDashboardUserManagerDetailsDesktop.svelte";
     import AdminDashboardUserManagerDetailsMobile from "./AdminDashboardUserManagerDetailsMobile.svelte";
     import GlobalLoader from "../../components/GlobalLoader.svelte";
+    import { untrack } from "svelte";
 
     const hash = window.location.hash;
     const queryString = hash.split("?")[1];
@@ -36,17 +37,17 @@
         }
 
         if (!userId) {
-            route("/admin/userManagement");
+            route("/admin/userManagement", { resetFilters: false });
             return;
         } else if (membersStore.raw.length === 0) {
             init("userManager");
         } else if (!userData) {
-            route("/admin/userManagement");
+            route("/admin/userManagement", { resetFilters: false });
             return;
         }
 
         if (userData && !userData.isOrphan) {
-            route("/admin/userManagement");
+            route("/admin/userManagement", { resetFilters: false });
             return;
         }
 
@@ -58,7 +59,7 @@
     $effect(() => {
         const _trigger = lastRefresh.USER;
 
-        if (!ready || isDeleting) return;
+        if (!untrack(() => ready || isDeleting)) return;
 
         (async () => {
             const exists = await userExists(userId);
@@ -70,7 +71,7 @@
                 });
 
                 await fetchAndSetRaw();
-                await route("/admin/userManagement");
+                await route("/admin/userManagement", { resetFilters: false });
             }
         })();
     });

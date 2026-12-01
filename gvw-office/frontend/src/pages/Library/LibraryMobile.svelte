@@ -304,7 +304,7 @@
             {#if libraryStore.display.length > 0}
                 <div class="flex flex-col gap-4 w-full h-fit">
                     {#each libraryStore.display as score (score.id)}
-                        <button onclick={async () => await route(`/library/details?id=${score.id}&editing=false`)}>
+                        <button onclick={async () => await route(`/library/details?id=${score.id}&editing=false`, { resetFilters: false })}>
                             <Card>
                                 <div class="flex items-start justify-start gap-2 w-full">
                                     <span

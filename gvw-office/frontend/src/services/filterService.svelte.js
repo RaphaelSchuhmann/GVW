@@ -140,13 +140,16 @@ export async function fetchAndSetRaw() {
     if (isFetching || !entry) return;
     isFetching = true;
 
+    const currentEntry = entry;
+    isFetching = true;
+
     try {
-        const { resp, body } = await entry.fetch();
+        const { resp, body } = await currentEntry.fetch();
         const normalizedResponse = normalizeResponse(resp);
 
         if (handleGlobalApiError(normalizedResponse)) return;
 
-        entry.store.raw = body.data;
+        currentEntry.store.raw = body.data;
 
         processFilters();
     } finally {

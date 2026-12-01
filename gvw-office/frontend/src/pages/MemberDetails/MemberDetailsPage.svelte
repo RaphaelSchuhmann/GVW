@@ -11,6 +11,7 @@
     import MemberDetailsDesktop from "./MemberDetailsDesktop.svelte";
     import MemberDetailsMobile from "./MemberDetailsMobile.svelte";
     import GlobalLoader from "../../components/GlobalLoader.svelte";
+    import { untrack } from "svelte";
 
     const hash = window.location.hash;
     const queryString = hash.split("?")[1];
@@ -50,7 +51,7 @@
     $effect(() => {
         const _trigger = lastRefresh.MEMBERS;
 
-        if (!ready || isDeleting) return;
+        if (!untrack(() => ready || isDeleting)) return;
 
         (async () => {
             const exists = await memberExists(memberId);

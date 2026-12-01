@@ -1,6 +1,7 @@
 <script>
     import { userManagerStore } from "../../stores/userManager.svelte";
     import { addUser, roleMapD2I } from "../../services/userService.svelte";
+    import { viewport } from "../../stores/viewport.svelte";
 
     import ToastStack from "../../components/ToastStack.svelte";
     import DesktopSidebar from "../../components/DesktopSidebar.svelte";
@@ -15,7 +16,6 @@
     import Input from "../../components/Input.svelte";
     import Dropdown from "../../components/Dropdown.svelte";
     import Spinner from "../../components/Spinner.svelte";
-    import { viewport } from "../../stores/viewport.svelte";
 
     /**
      * Reference to the "Add User" modal.
