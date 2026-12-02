@@ -65,7 +65,7 @@
     $effect(() => {
         const _trigger = lastRefresh.DEPLOYMENTS;
 
-        if (!untrack(() => ready || isDeleting)) return;
+        if (!ready || untrack(() => isDeleting)) return;
 
         (async () => {
             const exists = await deploymentExists(deploymentId);

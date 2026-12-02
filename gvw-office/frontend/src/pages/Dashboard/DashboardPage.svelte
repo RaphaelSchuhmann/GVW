@@ -28,7 +28,7 @@
         const _scoreTrigger = lastRefresh.SCORES;
         const _settingsTrigger = lastRefresh.SETTINGS;
 
-        if (!untrack(() => ready)) return;
+        if (!ready) return;
 
         untrack(() => {
             loadDashboardData();

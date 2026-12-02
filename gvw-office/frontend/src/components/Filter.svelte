@@ -27,7 +27,7 @@
     const usedOptions = $derived(regEntry.config.dropdown?.options ?? options);
     const usedDefault = $derived.by(() => {
         if (regEntry.filterState?.dropdown && regEntry.filterState?.dropdown !== "all") {
-            return regEntry.filterState.dropdown;
+            return regEntry.optionMap[regEntry.filterState.dropdown];
         }
 
         if (regEntry.config.dropdown?.customDefault) {

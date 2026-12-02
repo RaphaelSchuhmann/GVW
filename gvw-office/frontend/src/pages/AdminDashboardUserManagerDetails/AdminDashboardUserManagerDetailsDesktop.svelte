@@ -128,8 +128,11 @@
      * Ensures the overview reflects the latest persisted state.
      */
     async function routeToUserManager() {
-        await fetchAndSetRaw();
-        await route("/admin/userManagement", { resetFilters: false });
+        try {
+            await fetchAndSetRaw();
+        } finally {
+            await route("/admin/userManagement", { resetFilters: false });
+        }
     }
 
     function startDeleting() {

@@ -29,7 +29,7 @@
         const _trigger = lastRefresh.HELP_CENTER;
         const _triggerStore = helpCenterStore.activeCategory;
 
-        if (!untrack(() => ready)) return;
+        if (ready) return;
 
         (async () => {
             await getArticles();

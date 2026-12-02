@@ -34,7 +34,7 @@
         const _triggerFeedback = lastRefresh.FEEDBACK;
         const _triggerBug = lastRefresh.BUG;
 
-        if (!untrack(() => ready)) return;
+        if (!ready) return;
 
         untrack(() => {
             getAllFeedbacks();

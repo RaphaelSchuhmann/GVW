@@ -22,6 +22,7 @@
     } from "../../services/libraryService.svelte";
     import Spinner from "../../components/Spinner.svelte";
     import ChipPicker from "../../components/ChipPicker.svelte";
+    import { libraryStore } from "../../stores/library.svelte.js";
 
     let {
         scoreData = $bindable(),
@@ -215,6 +216,10 @@
     }
 
     function updateCategory(value) { draft.type = appSettings.scoreCategories[value]; }
+
+    function removeDeletedScoreFromStore() {
+        libraryStore.raw = libraryStore.raw.filter((item) => item.id !== scoreData.id);
+    }
 </script>
 
 <ToastStack isMobile={true}></ToastStack>
@@ -222,7 +227,7 @@
 <ConfirmDeleteModal expectedInput={`${scoreData.title}`} id={scoreData.id}
                     title="Noten löschen" subTitle="Sind Sie sich sicher das Sie diese Noten löschen möchten?"
                     action="deleteLibEntry"
-                    onClose={async () => {await routeToLibrary()}}
+                    onClose={async () => {removeDeletedScoreFromStore(); await routeToLibrary()}}
                     onCancel={disableIsDeleting}
                     bind:this={confirmDeleteScoreModal} isMobile={true}
 />

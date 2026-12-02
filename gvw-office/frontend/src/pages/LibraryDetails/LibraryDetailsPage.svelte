@@ -65,7 +65,7 @@
     $effect(() => {
         const _trigger = lastRefresh.SCORES;
 
-        if (!untrack(() => ready || isDeleting)) return;
+        if (!ready || untrack(() => isDeleting)) return;
 
         (async () => {
             const exists = await scoreExists(scoreId);

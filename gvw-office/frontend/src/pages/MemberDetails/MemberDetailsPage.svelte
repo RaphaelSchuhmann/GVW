@@ -51,7 +51,7 @@
     $effect(() => {
         const _trigger = lastRefresh.MEMBERS;
 
-        if (!untrack(() => ready || isDeleting)) return;
+        if (untrack(() => !ready || isDeleting)) return;
 
         (async () => {
             const exists = await memberExists(memberId);

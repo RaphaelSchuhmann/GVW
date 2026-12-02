@@ -25,7 +25,7 @@
     $effect(() => {
         const _trigger = lastRefresh.EVENTS;
 
-        if (!untrack(() => ready)) return;
+        if (ready) return;
 
         untrack(() => {
             fetchAndSetRaw();

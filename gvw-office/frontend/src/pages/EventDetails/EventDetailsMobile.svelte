@@ -197,7 +197,7 @@
                     title="Veranstaltung löschen"
                     subTitle="Sind Sie sich sicher das Sie diese Veranstaltung löschen möchten?"
                     action="deleteEvent"
-                    onClose={async () => {await route("/events", { resetFilters: false })}}
+                    onClose={async () => {await fetchAndSetRaw(); await route("/events", { resetFilters: false })}}
                     onCancel={disableIsDeleting}
                     bind:this={confirmDeleteEventModal}
 />

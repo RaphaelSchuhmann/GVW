@@ -49,7 +49,7 @@
     $effect(() => {
         const _trigger = lastRefresh.EVENTS;
 
-        if (!untrack(() => ready || isDeleting)) return;
+        if (ready || untrack(() => isDeleting)) return;
 
         (async () => {
             const exists = await eventExists(eventId);
