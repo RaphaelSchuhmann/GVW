@@ -10,7 +10,6 @@
     import {getFullScore, scoreExists} from "../../services/libraryService.svelte.js";
     import { addToast } from "../../stores/toasts.svelte.js";
     import GlobalLoader from "../../components/GlobalLoader.svelte";
-    import { untrack } from "svelte";
 
     const hash = window.location.hash;
     const queryString = hash.split("?")[1];
@@ -65,7 +64,7 @@
     $effect(() => {
         const _trigger = lastRefresh.SCORES;
 
-        if (!ready || untrack(() => isDeleting)) return;
+        if (!ready || isDeleting) return;
 
         (async () => {
             const exists = await scoreExists(scoreId);

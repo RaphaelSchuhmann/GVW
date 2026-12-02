@@ -24,7 +24,13 @@ let cleanupEffect = null;
  * @param {string} pageKey Unique identifier used to resolve the page entry from the filter registry
  */
 export async function init(pageKey) {
-    if (currentPageKey === pageKey) return;
+    if (currentPageKey === pageKey) {
+        const existingEntry = filterRegistry[pageKey];
+        if (existingEntry && existingEntry.store.raw.length === 0) {
+            await fetchAndSetRaw();
+        }
+        return;
+    }
 
     // Reset periodic fetching
     if (cleanupEffect) {

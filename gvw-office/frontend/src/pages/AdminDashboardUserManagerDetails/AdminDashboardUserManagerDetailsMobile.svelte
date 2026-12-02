@@ -3,6 +3,7 @@
     import { fetchAndSetRaw } from "../../services/filterService.svelte";
     import { viewport } from "../../stores/viewport.svelte";
     import { resetPassword, roleMapD2I, roleMapI2D, updateUser } from "../../services/userService.svelte";
+    import { userManagerStore } from "../../stores/userManager.svelte.js";
 
     import ToastStack from "../../components/ToastStack.svelte";
     import PageHeader from "../../components/PageHeader.svelte";
@@ -129,6 +130,9 @@
     async function routeToUserManager() {
         try {
             await fetchAndSetRaw();
+        } catch {
+            userManagerStore.raw = [];
+            userManagerStore.display = [];
         } finally {
             await route("/admin/userManagement", { resetFilters: false });
         }
