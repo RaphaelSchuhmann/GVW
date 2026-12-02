@@ -39,7 +39,7 @@
             }
 
             if (!scoreId) {
-                await route("/library");
+                await route("/library", { resetFilters: false });
                 return;
             }
 
@@ -48,7 +48,7 @@
             const result = await getFullScore(scoreId);
 
             if (!result) {
-                await route("/library");
+                await route("/library", { resetFilters: false });
                 return;
             }
 
@@ -76,7 +76,7 @@
                 });
 
                 await fetchAndSetRaw();
-                await route("/library");
+                await route("/library", { resetFilters: false });
             }
         })();
     });

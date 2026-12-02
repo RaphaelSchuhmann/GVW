@@ -3,6 +3,7 @@
     import { viewport } from "../../stores/viewport.svelte";
     import { resetPassword, roleMapD2I, roleMapI2D, updateUser } from "../../services/userService.svelte";
     import { fetchAndSetRaw } from "../../services/filterService.svelte";
+    import { userManagerStore } from "../../stores/userManager.svelte.js";
 
     import ToastStack from "../../components/ToastStack.svelte";
     import PageHeader from "../../components/PageHeader.svelte";
@@ -128,8 +129,14 @@
      * Ensures the overview reflects the latest persisted state.
      */
     async function routeToUserManager() {
-        await fetchAndSetRaw();
-        await route("/admin/userManagement");
+        try {
+            await fetchAndSetRaw();
+        } catch {
+            userManagerStore.raw = [];
+            userManagerStore.display = [];
+        } finally {
+            await route("/admin/userManagement", { resetFilters: false });
+        }
     }
 
     function startDeleting() {
@@ -159,7 +166,7 @@
 <ConfirmDeleteModal expectedInput={userData.name} id={userData.id}
                     title="Benutzer löschen" subTitle="Sind Sie sich sicher das Sie diesen Benutzer löschen möchten?"
                     action="deleteUser"
-                    onClose={async () => {await route("/admin/userManagement"); await fetchAndSetRaw();}}
+                    onClose={routeToUserManager}
                     onCancel={disableIsDeleting}
                     bind:this={confirmDeleteUserModal}
 />

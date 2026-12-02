@@ -142,7 +142,7 @@
      */
     async function routeToEvents() {
         await fetchAndSetRaw();
-        await route("/events");
+        await route("/events", { resetFilters: false });
     }
 
     // ==================
@@ -199,7 +199,7 @@
                     title="Veranstaltung löschen"
                     subTitle="Sind Sie sich sicher das Sie diese Veranstaltung löschen möchten?"
                     action="deleteEvent"
-                    onClose={async () => {await route("/events")}}
+                    onClose={async () => {await fetchAndSetRaw(); await route("/events", { resetFilters: false })}}
                     onCancel={disableIsDeleting}
                     bind:this={confirmDeleteEventModal}
 />

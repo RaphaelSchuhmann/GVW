@@ -35,7 +35,7 @@
     $effect(() => {
         const _trigger = lastRefresh.DEPLOYMENTS;
 
-        if (!ready) return;
+        if (!untrack(() => ready)) return;
 
         untrack(() => {
             fetchAndSetRaw();

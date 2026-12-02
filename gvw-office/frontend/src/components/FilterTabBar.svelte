@@ -30,6 +30,8 @@
             : contents
     );
 
+    let isInitialized = $state(false);
+
     const selectedIndex = $derived(tabs.findIndex(tab => tab === selected));
 
     /**
@@ -52,13 +54,24 @@
     }
 
     $effect(() => {
-        // This runs on mount AND whenever 'selected' or 'regEntry' changes
-        if (selected) {
-            filter();
+        if (isInitialized) return
+
+        const currentValue = regEntry.filterState.tab;
+
+        if (currentValue !== "") {
+            selected = regEntry.tabMap[currentValue];
+            isInitialized = true;
+            return;
         }
+
+        filter(selected);
+        isInitialized = true;
     });
 
-    function selectTab(event) { selected = event.currentTarget.dataset.tab; }
+    function selectTab(event) {
+        selected = event.currentTarget.dataset.tab;
+        filter();
+    }
 </script>
 
 <div

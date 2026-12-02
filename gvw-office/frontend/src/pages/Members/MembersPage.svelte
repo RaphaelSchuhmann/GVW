@@ -34,7 +34,7 @@
     $effect(() => {
         const _trigger = lastRefresh.MEMBERS;
 
-        if (!ready) return;
+        if (!untrack(() => ready)) return;
 
         untrack(() => {
             fetchAndSetRaw();

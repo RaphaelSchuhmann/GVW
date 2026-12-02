@@ -26,6 +26,10 @@
 
     const usedOptions = $derived(regEntry.config.dropdown?.options ?? options);
     const usedDefault = $derived.by(() => {
+        if (regEntry.filterState?.dropdown && regEntry.filterState?.dropdown !== "all") {
+            return regEntry.optionMap[regEntry.filterState.dropdown];
+        }
+
         if (regEntry.config.dropdown?.customDefault) {
             return regEntry.config.dropdown.customDefault;
         }
@@ -71,7 +75,16 @@
 
     $effect(() => {
         if (isInitialized) return;
+
+        const currentValue = regEntry.filterState.dropdown;
+
+        if (currentValue !== "") {
+            isInitialized = true;
+            return;
+        }
+
         if (!(usedDefault in regEntry.optionMap)) return;
+
         filter(usedDefault);
         isInitialized = true;
     });

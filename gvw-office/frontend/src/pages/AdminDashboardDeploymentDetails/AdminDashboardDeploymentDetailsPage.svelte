@@ -12,6 +12,7 @@
 
     import AdminDashboardDeploymentDetailsDesktop from "./AdminDashboardDeploymentDetailsDesktop.svelte";
     import GlobalLoader from "../../components/GlobalLoader.svelte";
+    import { untrack } from "svelte";
 
     const hash = window.location.hash;
     const queryString = hash.split("?")[1];
@@ -32,13 +33,13 @@
         }
 
         if (viewport.isMobile) {
-            route("/admin/deployments");
+            route("/admin/deployments", { resetFilters: false });
             return;
         }
 
         async function loadDeployment() {
             if (!deploymentId) {
-                await route("/admin/deployments");
+                await route("/admin/deployments", { resetFilters: false });
                 return;
             }
 
@@ -47,7 +48,7 @@
             const result = await getFullDeployment(deploymentId);
 
             if (!result) {
-                await route("/admin/deployments");
+                await route("/admin/deployments", { resetFilters: false });
                 return;
             }
 
@@ -64,7 +65,7 @@
     $effect(() => {
         const _trigger = lastRefresh.DEPLOYMENTS;
 
-        if (!ready || isDeleting) return;
+        if (!ready || untrack(() => isDeleting)) return;
 
         (async () => {
             const exists = await deploymentExists(deploymentId);
@@ -76,7 +77,7 @@
                 });
 
                 await fetchAndSetRaw();
-                await route("/admin/deployments");
+                await route("/admin/deployments", { resetFilters: false });
             } else if (!isEditing) {
                 const refreshed = await getFullDeployment(deploymentId);
                 if (refreshed) {

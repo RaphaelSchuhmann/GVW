@@ -264,7 +264,7 @@
      */
     async function routeToDeployments() {
         await fetchAndSetRaw();
-        await route("/admin/deployments");
+        await route("/admin/deployments", { resetFilters: false });
     }
 
     function startDeletingDeployment() {

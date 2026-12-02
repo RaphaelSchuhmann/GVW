@@ -3,6 +3,7 @@
     import { viewport } from "../../stores/viewport.svelte";
     import { formatISODateString } from "../../services/dateTimeUtils.js";
     import { addDeployment } from "../../services/deploymentService.svelte.js";
+    import { route } from "../../services/utils.js";
 
     import ToastStack from "../../components/ToastStack.svelte";
     import DesktopSidebar from "../../components/DesktopSidebar.svelte";
@@ -18,10 +19,6 @@
     import TimePicker from "../../components/TimePicker.svelte";
     import Table from "../../components/Table.svelte";
     import Chip from "../../components/Chip.svelte";
-    import { push } from "svelte-spa-router";
-    import { membersStore } from "../../stores/members.svelte.js";
-    import { statusMapI2D } from "../../services/membersService.svelte.js";
-    import Card from "../../components/Card.svelte";
 
     /**
      * Reference to the "Add Deployment" modal.
@@ -172,7 +169,7 @@
 
                 {#snippet row(deployment)}
                     <tr class="border-t-2 border-gv-border cursor-pointer hover:bg-gv-hover-effect"
-                        onclick={async () => await push(`/admin/deployment/details?id=${deployment.id}&editing=false`)}>
+                        onclick={async () => await route(`/admin/deployment/details?id=${deployment.id}&editing=false`, { resetFilters: false })}>
                         <td class="px-6 py-4">
                             <p class="min-[1300px]:text-dt-5 text-dt-7 text-gv-dark-text text-nowrap truncate">{deployment.title}</p>
                         </td>
