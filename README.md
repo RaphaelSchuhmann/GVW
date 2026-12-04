@@ -51,10 +51,6 @@ gvw/
 └── ...
 ```
 
-## Status
-
-GVW is actively developed. Projects are continuously evolving as new features, improvements, and components are added.
-
 ## License
 
 License This project is released under the GPLv3 License.
