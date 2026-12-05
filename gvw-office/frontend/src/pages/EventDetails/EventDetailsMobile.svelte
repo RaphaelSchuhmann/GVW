@@ -203,7 +203,7 @@
 />
 
 <main class="flex h-screen overflow-hidden">
-    <div class="flex flex-col min-h-0 w-full p-7 overflow-hidden">
+    <div class="flex flex-col min-h-0 w-full p-7 overflow-y-auto">
         <PageHeader title="Veranstaltung" subTitle={`Veranstaltung: "${eventData?.title ?? ""}"`}>
             {#if !isEditing}
                 <button
@@ -216,147 +216,145 @@
             {/if}
         </PageHeader>
 
-        <div class="flex-1 min-h-0 overflow-y-auto w-full">
-            <div class="flex flex-col items-center gap-5 min-[1500px]:w-1/2 min-[1200px]:w-2/3 w-full mt-5">
-                {#if viewport.width < 900 && !isEditing && (user.role === "board_member" || user.role === "admin")}
-                    <div class="flex items-center gap-2 w-full">
-                        <Button type="delete"
-                                onclick={startDeletingEvent}>
-                            <span class="material-symbols-rounded mr-2">delete</span>
-                            Löschen
-                        </Button>
-                        <Button type="primary" onclick={startEditing}>
-                            <span class="material-symbols-rounded mr-2">person_edit</span>
-                            Bearbeiten
-                        </Button>
-                    </div>
-                {/if}
+        <div class="flex flex-col items-center gap-5 min-[1500px]:w-1/2 min-[1200px]:w-2/3 w-full mt-5">
+            {#if viewport.width < 900 && !isEditing && (user.role === "board_member" || user.role === "admin")}
+                <div class="flex items-center gap-2 w-full">
+                    <Button type="delete"
+                            onclick={startDeletingEvent}>
+                        <span class="material-symbols-rounded mr-2">delete</span>
+                        Löschen
+                    </Button>
+                    <Button type="primary" onclick={startEditing}>
+                        <span class="material-symbols-rounded mr-2">person_edit</span>
+                        Bearbeiten
+                    </Button>
+                </div>
+            {/if}
 
-                {#if !isEditing}
-                    <Input bind:value={eventData.title} title="Titel" placeholder="Veranstaltung XYZ" readonly={true} />
+            {#if !isEditing}
+                <Input bind:value={eventData.title} title="Titel" placeholder="Veranstaltung XYZ" readonly={true} />
 
-                    <Input title="Typ" bind:value={typeMap[eventData.type]} readonly={true} />
-                    <Input title="Status" bind:value={statusMap[eventData.status]} readonly={true} />
+                <Input title="Typ" bind:value={typeMap[eventData.type]} readonly={true} />
+                <Input title="Status" bind:value={statusMap[eventData.status]} readonly={true} />
 
-                    <Input bind:value={eventData.location} title="Ort" placeholder="Ort XYZ" readonly={true} />
+                <Input bind:value={eventData.location} title="Ort" placeholder="Ort XYZ" readonly={true} />
 
-                    <Textarea bind:value={eventData.description} title="Beschreibung"
-                              placeholder="Kurze Beschreibung zur Veranstaltung..." readonly={true} />
+                <Textarea bind:value={eventData.description} title="Beschreibung"
+                          placeholder="Kurze Beschreibung zur Veranstaltung..." readonly={true} />
 
-                    <Input value={formatISODateString(eventData.date)} title="Datum" placeholder="XX.XX.XXXX"
-                           readonly={true} />
-                    <Input value={eventData.time} title="Uhrzeit" placeholder="--:--" readonly={true} />
+                <Input value={formatISODateString(eventData.date)} title="Datum" placeholder="XX.XX.XXXX"
+                       readonly={true} />
+                <Input value={eventData.time} title="Uhrzeit" placeholder="--:--" readonly={true} />
 
-                    <TabBar contents={["Einmalig", "Wöchentlich", "Monatlich"]} selected={modeMap[eventData.mode]}
-                            disabled={true} marginTop="3" />
+                <TabBar contents={["Einmalig", "Wöchentlich", "Monatlich"]} selected={modeMap[eventData.mode]}
+                        disabled={true} marginTop="3" />
 
-                    {#if eventData.mode === "single"}
-                        <p class="text-gv-dark-text text-dt-6 text-left w-full">Diese Veranstaltung findet nur einmal
-                            statt.</p>
-                    {:else if eventData.mode === "weekly"}
-                        <p class="text-gv-dark-text text-dt-6 text-left w-full">Jede Woche am {weekDayMap[weekDay]}</p>
-                    {:else if eventData.mode === "monthly"}
-                        <div class="w-full flex flex-col items-start justify-start gap-4">
-                            <Checkbox
-                                title="Am gleichen Datum"
-                                isChecked={eventData.recurrence.monthlyKind === "date"}
-                                disabled={true}
-                            />
+                {#if eventData.mode === "single"}
+                    <p class="text-gv-dark-text text-dt-6 text-left w-full">Diese Veranstaltung findet nur einmal
+                        statt.</p>
+                {:else if eventData.mode === "weekly"}
+                    <p class="text-gv-dark-text text-dt-6 text-left w-full">Jede Woche am {weekDayMap[weekDay]}</p>
+                {:else if eventData.mode === "monthly"}
+                    <div class="w-full flex flex-col items-start justify-start gap-4">
+                        <Checkbox
+                            title="Am gleichen Datum"
+                            isChecked={eventData.recurrence.monthlyKind === "date"}
+                            disabled={true}
+                        />
 
-                            <Checkbox
-                                title="Am gleichen Wochentag"
-                                isChecked={eventData.recurrence.monthlyKind === "weekday"}
-                                disabled={true}
-                            />
-                        </div>
-
-                        {#if eventData.recurrence.monthlyKind === "weekday"}
-                            <p class="text-gv-dark-text text-dt-6 text-left mt-2 w-full">Jeden Monat
-                                am {`${ordinalMap[ordinal]} ${weekDayMap[weekDay]}`}.</p>
-                        {:else}
-                            <p class="text-gv-dark-text text-dt-6 text-left mt-2 w-full">Jeden Monat
-                                am {formatISODateString(eventData.date).split(".")[0]}
-                                .</p>
-                        {/if}
-                    {/if}
-                {:else}
-                    <Input bind:value={draft.title} title="Titel" placeholder="Veranstaltung XYZ" />
-
-                    <Dropdown title="Typ" options={["Proben", "Meeting", "Konzerte", "Sonstiges"]}
-                              onChange={updateType} selected={typeMap[draft.type]}
-                              showDropshadow={true} />
-                    <Dropdown title="Status" options={["Bevorstehend", "Abgeschlossen"]}
-                              onChange={updateStatus}
-                              selected={statusMap[draft.status]} showDropshadow={true} />
-
-                    <Input bind:value={draft.location} title="Ort" placeholder="Ort XYZ" />
-
-                    <Textarea bind:value={draft.description} title="Beschreibung (Optional)"
-                              placeholder="Kurze Beschreibung zur Veranstaltung..." />
-
-                    <div class="flex flex-col items-start w-full h-full">
-                        <p class="text-dt-6 font-medium">Datum</p>
-                        <DefaultDatepicker marginTop="1" onChange={updateDate} selected={formatISODateString(draft.date)} />
+                        <Checkbox
+                            title="Am gleichen Wochentag"
+                            isChecked={eventData.recurrence.monthlyKind === "weekday"}
+                            disabled={true}
+                        />
                     </div>
 
-                    <div class="flex flex-col items-start w-full h-full">
-                        <p class="text-dt-6 font-medium">Uhrzeit</p>
-                        <TimePicker marginTop="1" selected={draft.time} onChange={updateTime} />
-                    </div>
-
-                    <TabBar
-                        marginTop="3"
-                        contents={["Einmalig", "Wöchentlich", "Monatlich"]}
-                        selected={modeMap[draft.mode]}
-                        onChange={changeMode}
-                    />
-
-                    {#if draft.mode === "single"}
-                        <p class="text-gv-dark-text text-dt-6 text-left w-full">Diese Veranstaltung findet nur einmal
-                            statt.</p>
-                    {:else if draft.mode === "weekly"}
-                        <p class="text-gv-dark-text text-dt-6 text-left w-full">Jede Woche am {weekDayMap[weekDay]}</p>
-                    {:else if draft.mode === "monthly"}
-                        <div class="w-full flex flex-col items-start justify-start gap-4">
-                            <Checkbox
-                                title="Am gleichen Datum"
-                                isChecked={draft.recurrence.monthlyKind === "date"}
-                                onChange={setMonthlyKindToDate}
-                            />
-
-                            <Checkbox
-                                title="Am gleichen Wochentag"
-                                isChecked={draft.recurrence.monthlyKind === "weekday"}
-                                onChange={setMonthlyKindToWeekday}
-                            />
-                        </div>
-
-                        {#if draft.recurrence.monthlyKind === "weekday"}
-                            <p class="text-gv-dark-text text-dt-6 text-left mt-2 w-full">Jeden Monat
-                                am {`${ordinalMap[ordinal]} ${weekDayMap[weekDay]}`}.</p>
-                        {:else}
-                            <p class="text-gv-dark-text text-dt-6 text-left mt-2 w-full">Jeden Monat
-                                am {formatISODateString(draft.date).split(".")[0]}
-                                .</p>
-                        {/if}
+                    {#if eventData.recurrence.monthlyKind === "weekday"}
+                        <p class="text-gv-dark-text text-dt-6 text-left mt-2 w-full">Jeden Monat
+                            am {`${ordinalMap[ordinal]} ${weekDayMap[weekDay]}`}.</p>
+                    {:else}
+                        <p class="text-gv-dark-text text-dt-6 text-left mt-2 w-full">Jeden Monat
+                            am {formatISODateString(eventData.date).split(".")[0]}
+                            .</p>
                     {/if}
                 {/if}
+            {:else}
+                <Input bind:value={draft.title} title="Titel" placeholder="Veranstaltung XYZ" />
 
-                {#if isEditing}
-                    <div class="flex items-center w-full gap-2">
-                        <Button type="secondary" onclick={cancelEditing} isCancel={true}>Abbrechen</Button>
-                        <Button type="primary" disabled={!hasChanges || isSubmitting}
-                                onclick={async () => await updateEventData()}>
-                            {#if isSubmitting}
-                                <Spinner light={true} />
-                                <p>Speichern...</p>
-                            {:else}
-                                Speichern
-                            {/if}
-                        </Button>
+                <Dropdown title="Typ" options={["Proben", "Meeting", "Konzerte", "Sonstiges"]}
+                          onChange={updateType} selected={typeMap[draft.type]}
+                          showDropshadow={true} />
+                <Dropdown title="Status" options={["Bevorstehend", "Abgeschlossen"]}
+                          onChange={updateStatus}
+                          selected={statusMap[draft.status]} showDropshadow={true} />
+
+                <Input bind:value={draft.location} title="Ort" placeholder="Ort XYZ" />
+
+                <Textarea bind:value={draft.description} title="Beschreibung (Optional)"
+                          placeholder="Kurze Beschreibung zur Veranstaltung..." />
+
+                <div class="flex flex-col items-start w-full h-full">
+                    <p class="text-dt-6 font-medium">Datum</p>
+                    <DefaultDatepicker marginTop="1" onChange={updateDate} selected={formatISODateString(draft.date)} />
+                </div>
+
+                <div class="flex flex-col items-start w-full h-full">
+                    <p class="text-dt-6 font-medium">Uhrzeit</p>
+                    <TimePicker marginTop="1" selected={draft.time} onChange={updateTime} />
+                </div>
+
+                <TabBar
+                    marginTop="3"
+                    contents={["Einmalig", "Wöchentlich", "Monatlich"]}
+                    selected={modeMap[draft.mode]}
+                    onChange={changeMode}
+                />
+
+                {#if draft.mode === "single"}
+                    <p class="text-gv-dark-text text-dt-6 text-left w-full">Diese Veranstaltung findet nur einmal
+                        statt.</p>
+                {:else if draft.mode === "weekly"}
+                    <p class="text-gv-dark-text text-dt-6 text-left w-full">Jede Woche am {weekDayMap[weekDay]}</p>
+                {:else if draft.mode === "monthly"}
+                    <div class="w-full flex flex-col items-start justify-start gap-4">
+                        <Checkbox
+                            title="Am gleichen Datum"
+                            isChecked={draft.recurrence.monthlyKind === "date"}
+                            onChange={setMonthlyKindToDate}
+                        />
+
+                        <Checkbox
+                            title="Am gleichen Wochentag"
+                            isChecked={draft.recurrence.monthlyKind === "weekday"}
+                            onChange={setMonthlyKindToWeekday}
+                        />
                     </div>
+
+                    {#if draft.recurrence.monthlyKind === "weekday"}
+                        <p class="text-gv-dark-text text-dt-6 text-left mt-2 w-full">Jeden Monat
+                            am {`${ordinalMap[ordinal]} ${weekDayMap[weekDay]}`}.</p>
+                    {:else}
+                        <p class="text-gv-dark-text text-dt-6 text-left mt-2 w-full">Jeden Monat
+                            am {formatISODateString(draft.date).split(".")[0]}
+                            .</p>
+                    {/if}
                 {/if}
-            </div>
+            {/if}
+
+            {#if isEditing}
+                <div class="flex items-center w-full gap-2">
+                    <Button type="secondary" onclick={cancelEditing} isCancel={true}>Abbrechen</Button>
+                    <Button type="primary" disabled={!hasChanges || isSubmitting}
+                            onclick={async () => await updateEventData()}>
+                        {#if isSubmitting}
+                            <Spinner light={true} />
+                            <p>Speichern...</p>
+                        {:else}
+                            Speichern
+                        {/if}
+                    </Button>
+                </div>
+            {/if}
         </div>
     </div>
 </main>
