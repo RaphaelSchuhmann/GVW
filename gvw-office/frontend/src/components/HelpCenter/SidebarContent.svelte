@@ -47,6 +47,7 @@
     function selectCategory(e) {
         currentCategory = e.currentTarget.dataset.title;
         helpCenterStore.activeCategory = e.currentTarget.dataset.id;
+        helpCenterStore.activeArticle = null;
         closeSidebar();
     }
 </script>
