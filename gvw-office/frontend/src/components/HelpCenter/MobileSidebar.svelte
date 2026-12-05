@@ -49,6 +49,6 @@
             </button>
         </div>
 
-        <SidebarContent currentCategory={currentCategory} isMobile={true} buttons={buttons} />
+        <SidebarContent currentCategory={currentCategory} isMobile={true} buttons={buttons} closeSidebar={closeSidebar} />
     </div>
 {/if}

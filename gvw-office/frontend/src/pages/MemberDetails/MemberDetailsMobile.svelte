@@ -199,7 +199,7 @@
 />
 
 <main class="flex h-screen overflow-hidden">
-    <div class="flex flex-col min-h-0 w-full p-7 overflow-hidden">
+    <div class="flex flex-col min-h-0 w-full p-7 overflow-y-auto">
         <PageHeader title="Mitglied" subTitle={`Daten von "${memberData?.name ?? ""} ${memberData?.surname ?? ""}"`}>
             {#if viewport.width > 900}
                 {#if !isEditing}
@@ -219,141 +219,139 @@
             {/if}
         </PageHeader>
 
-        <div class="flex-1 min-h-0 overflow-y-auto w-full">
-            <div class="flex flex-col items-center gap-5 min-[1500px]:w-1/2 min-[1200px]:w-2/3 w-full mt-5">
-                {#if viewport.width < 900 && !isEditing}
-                    <div class="flex items-center gap-2 w-full">
-                        <Button type="delete" onclick={startDelete}>
-                            <span class="material-symbols-rounded mr-2">delete</span>
-                            Löschen
-                        </Button>
-                        <Button type="primary" onclick={startEditing}>
-                            <span class="material-symbols-rounded mr-2">person_edit</span>
-                            Bearbeiten
-                        </Button>
-                    </div>
-                    <div class="flex items-center w-full">
-                        <Button type="secondary" onclick={async () => await resetMemberPassword(memberData.id)}>Passwort
-                            Zurücksetzten
-                        </Button>
-                    </div>
-                {/if}
+        <div class="flex flex-col items-center gap-5 min-[1500px]:w-1/2 min-[1200px]:w-2/3 w-full mt-5">
+            {#if viewport.width < 900 && !isEditing}
+                <div class="flex items-center gap-2 w-full">
+                    <Button type="delete" onclick={startDelete}>
+                        <span class="material-symbols-rounded mr-2">delete</span>
+                        Löschen
+                    </Button>
+                    <Button type="primary" onclick={startEditing}>
+                        <span class="material-symbols-rounded mr-2">person_edit</span>
+                        Bearbeiten
+                    </Button>
+                </div>
+                <div class="flex items-center w-full">
+                    <Button type="secondary" onclick={async () => await resetMemberPassword(memberData.id)}>Passwort
+                        Zurücksetzten
+                    </Button>
+                </div>
+            {/if}
 
-                {#if !isEditing}
-                    <div class="flex items-center gap-4 w-full max-[900px]:flex-col">
-                        <Input
-                            value={memberData.name}
-                            title="Vorname"
-                            readonly={!isEditing}
-                        />
-                        <Input
-                            value={memberData.surname}
-                            title="Nachname"
-                            readonly={true}
-                        />
-                    </div>
-
-                    <Input value={memberData.email} title="E-Mail" placeholder="max.mustermann@email.com"
-                           readonly={true} />
-                    <Input value={memberData.phone} title="Telefon" placeholder="01701234 5678"
-                           readonly={true} />
-                    <Input value={memberData.address} title="Adresse" placeholder="Hauptstraße 1..."
-                           readonly={true} />
-
-                    <div class="w-full flex items-center gap-4 max-[900px]:flex-col">
-                        <Input value={voiceMapI2D[memberData.voice] || memberData.voice} title="Stimmlage"
-                               readonly={true} />
-                        <Input value={statusMapI2D[memberData.status] || memberData.status} title="Status"
-                               readonly={true} />
-                        <Input value={roleMapI2D[memberData.role] || memberData.role} title="Rolle" readonly={true} />
-                    </div>
-
-                    <div class="w-full flex items-center min-[900px]:gap-4 gap-5 max-[900px]:flex-col">
-                        <Input value={formatISODateString(memberData.birthdate)} title="Geburtsdatum" readonly={true} />
-                        <Input value={getYearFromISOString(memberData.joined)} title="Mitglied seit" readonly={true} />
-                    </div>
-
+            {#if !isEditing}
+                <div class="flex items-center gap-4 w-full max-[900px]:flex-col">
                     <Input
-                        value={memberData.isMarried ? formatISODateString(memberData.marriedSince) : "Nicht verheiratet"}
-                        title="Hochzeitsdatum" readonly={true} />
-                {:else}
-                    <div class="flex items-center min-[900px]:gap-4 gap-5 w-full max-[900px]:flex-col">
-                        <Input
-                            bind:value={draft.name}
-                            title="Vorname"
-                        />
-                        <Input
-                            bind:value={draft.surname}
-                            title="Nachname"
-                        />
-                    </div>
+                        value={memberData.name}
+                        title="Vorname"
+                        readonly={!isEditing}
+                    />
+                    <Input
+                        value={memberData.surname}
+                        title="Nachname"
+                        readonly={true}
+                    />
+                </div>
 
-                    <Input bind:value={draft.email} title="E-Mail"
-                           placeholder="max.mustermann@email.com" />
-                    <Input bind:value={draft.phone} title="Telefon" placeholder="01701234 5678" />
-                    <Input bind:value={draft.address} title="Adresse" placeholder="Hauptstraße 1..." />
+                <Input value={memberData.email} title="E-Mail" placeholder="max.mustermann@email.com"
+                       readonly={true} />
+                <Input value={memberData.phone} title="Telefon" placeholder="01701234 5678"
+                       readonly={true} />
+                <Input value={memberData.address} title="Adresse" placeholder="Hauptstraße 1..."
+                       readonly={true} />
 
-                    <div class="w-full flex items-center min-[900px]:gap-4 gap-5 max-[900px]:flex-col">
-                        <Dropdown onChange={updateVoice} selected={voiceMapI2D[draft.voice] || draft.voice}
-                                  title="Stimmlage"
-                                  options={["1. Tenor", "2. Tenor", "1. Bass", "2. Bass", "Sonstige"]}
-                                  showDropshadow={true} />
+                <div class="w-full flex items-center gap-4 max-[900px]:flex-col">
+                    <Input value={voiceMapI2D[memberData.voice] || memberData.voice} title="Stimmlage"
+                           readonly={true} />
+                    <Input value={statusMapI2D[memberData.status] || memberData.status} title="Status"
+                           readonly={true} />
+                    <Input value={roleMapI2D[memberData.role] || memberData.role} title="Rolle" readonly={true} />
+                </div>
 
-                        <Dropdown onChange={updateStatus}
-                                  selected={statusMapI2D[draft.status] || draft.status} title="Status"
-                                  options={["Aktiv", "Passiv"]} showDropshadow={true} />
+                <div class="w-full flex items-center min-[900px]:gap-4 gap-5 max-[900px]:flex-col">
+                    <Input value={formatISODateString(memberData.birthdate)} title="Geburtsdatum" readonly={true} />
+                    <Input value={getYearFromISOString(memberData.joined)} title="Mitglied seit" readonly={true} />
+                </div>
 
-                        <Dropdown onChange={updateRole} selected={roleMapI2D[draft.role] || draft.role}
-                                  title="Rolle"
-                                  options={["Mitglied", "Vorstand", "Schriftführer", "Chorleitung", "Notenwart"]}
-                                  showDropshadow={true} />
-                    </div>
+                <Input
+                    value={memberData.isMarried ? formatISODateString(memberData.marriedSince) : "Nicht verheiratet"}
+                    title="Hochzeitsdatum" readonly={true} />
+            {:else}
+                <div class="flex items-center min-[900px]:gap-4 gap-5 w-full max-[900px]:flex-col">
+                    <Input
+                        bind:value={draft.name}
+                        title="Vorname"
+                    />
+                    <Input
+                        bind:value={draft.surname}
+                        title="Nachname"
+                    />
+                </div>
 
-                    <div class="w-full flex items-center min-[900px]:gap-4 gap-5 max-[900px]:flex-col">
-                        <DefaultDatepicker onChange={updateBirthdate} selected={draft.birthdate} title="Geburtsdatum" />
-                        <YearDatepicker onChange={updateJoined} selected={draft.joined} title="Mitglied seit" />
-                    </div>
+                <Input bind:value={draft.email} title="E-Mail"
+                       placeholder="max.mustermann@email.com" />
+                <Input bind:value={draft.phone} title="Telefon" placeholder="01701234 5678" />
+                <Input bind:value={draft.address} title="Adresse" placeholder="Hauptstraße 1..." />
 
-                    <div class="w-full flex items-center gap-2">
-                        <Checkbox isChecked={draft.isMarried} onChange={updateIsMarried} />
-                        <DefaultDatepicker title="Hochzeitsdatum" disabled={!draft.isMarried}
-                                           selected={draft.marriedSince} onChange={updateMarriedSince} />
-                    </div>
-                {/if}
+                <div class="w-full flex items-center min-[900px]:gap-4 gap-5 max-[900px]:flex-col">
+                    <Dropdown onChange={updateVoice} selected={voiceMapI2D[draft.voice] || draft.voice}
+                              title="Stimmlage"
+                              options={["1. Tenor", "2. Tenor", "1. Bass", "2. Bass", "Sonstige"]}
+                              showDropshadow={true} />
 
-                {#if viewport.width > 900 && !isEditing}
-                    <div class="flex items-center gap-4 w-full">
-                        <Button type="delete" onclick={startDelete}>
-                            <span class="material-symbols-rounded mr-2">delete</span>
-                            Löschen
-                        </Button>
-                        <Button type="primary" onclick={startEditing}>
-                            <span class="material-symbols-rounded mr-2">person_edit</span>
-                            Bearbeiten
-                        </Button>
-                    </div>
-                    <div class="flex items-center w-full">
-                        <Button type="secondary" onclick={async () => await resetMemberPassword(memberData.id)}>Passwort
-                            Zurücksetzten
-                        </Button>
-                    </div>
-                {/if}
+                    <Dropdown onChange={updateStatus}
+                              selected={statusMapI2D[draft.status] || draft.status} title="Status"
+                              options={["Aktiv", "Passiv"]} showDropshadow={true} />
 
-                {#if isEditing}
-                    <div class="flex items-center w-full gap-2">
-                        <Button type="secondary" onclick={cancelEditing} isCancel={true}>Abbrechen</Button>
-                        <Button type="primary" disabled={!hasChanges || isSubmitting}
-                                onclick={async () => await updateMemberData()}>
-                            {#if isSubmitting}
-                                <Spinner light={true} />
-                                <p>Speichern...</p>
-                            {:else}
-                                Speichern
-                            {/if}
-                        </Button>
-                    </div>
-                {/if}
-            </div>
+                    <Dropdown onChange={updateRole} selected={roleMapI2D[draft.role] || draft.role}
+                              title="Rolle"
+                              options={["Mitglied", "Vorstand", "Schriftführer", "Chorleitung", "Notenwart"]}
+                              showDropshadow={true} />
+                </div>
+
+                <div class="w-full flex items-center min-[900px]:gap-4 gap-5 max-[900px]:flex-col">
+                    <DefaultDatepicker onChange={updateBirthdate} selected={draft.birthdate} title="Geburtsdatum" />
+                    <YearDatepicker onChange={updateJoined} selected={draft.joined} title="Mitglied seit" />
+                </div>
+
+                <div class="w-full flex items-center gap-2">
+                    <Checkbox isChecked={draft.isMarried} onChange={updateIsMarried} />
+                    <DefaultDatepicker title="Hochzeitsdatum" disabled={!draft.isMarried}
+                                       selected={draft.marriedSince} onChange={updateMarriedSince} />
+                </div>
+            {/if}
+
+            {#if viewport.width > 900 && !isEditing}
+                <div class="flex items-center gap-4 w-full">
+                    <Button type="delete" onclick={startDelete}>
+                        <span class="material-symbols-rounded mr-2">delete</span>
+                        Löschen
+                    </Button>
+                    <Button type="primary" onclick={startEditing}>
+                        <span class="material-symbols-rounded mr-2">person_edit</span>
+                        Bearbeiten
+                    </Button>
+                </div>
+                <div class="flex items-center w-full">
+                    <Button type="secondary" onclick={async () => await resetMemberPassword(memberData.id)}>Passwort
+                        Zurücksetzten
+                    </Button>
+                </div>
+            {/if}
+
+            {#if isEditing}
+                <div class="flex items-center w-full gap-2">
+                    <Button type="secondary" onclick={cancelEditing} isCancel={true}>Abbrechen</Button>
+                    <Button type="primary" disabled={!hasChanges || isSubmitting}
+                            onclick={async () => await updateMemberData()}>
+                        {#if isSubmitting}
+                            <Spinner light={true} />
+                            <p>Speichern...</p>
+                        {:else}
+                            Speichern
+                        {/if}
+                    </Button>
+                </div>
+            {/if}
         </div>
     </div>
 </main>

@@ -233,7 +233,7 @@
 />
 
 <main class="flex h-screen overflow-hidden">
-    <div class="flex flex-col min-h-0 w-full p-7 overflow-hidden">
+    <div class="flex flex-col min-h-0 w-full p-7 overflow-y-auto">
         <PageHeader title="Notenmaterial" subTitle={`Details der Noten: "${scoreData?.title ?? ""}"`}>
             {#if viewport.width > 900}
                 {#if !isEditing}
@@ -253,117 +253,115 @@
             {/if}
         </PageHeader>
 
-        <div class="flex-1 min-h-0 overflow-y-auto w-full">
-            <div class="flex flex-col items-center gap-5 min-[1500px]:w-1/2 min-[1200px]:w-2/3 w-full mt-5">
-                {#if viewport.width < 900 && !isEditing && (user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor")}
-                    <div class="flex items-center gap-2 w-full">
-                        <Button type="delete" onclick={startDelete}>
-                            <span class="material-symbols-rounded mr-2">delete</span>
-                            Löschen
-                        </Button>
-                        <Button type="primary" onclick={startEditing}>
-                            <span class="material-symbols-rounded mr-2">person_edit</span>
-                            Bearbeiten
-                        </Button>
-                    </div>
-                {/if}
-
-                {#if viewport.width < 900 && !isEditing}
-                    <Button type="secondary" onclick={async () => await downloadScoreFiles(scoreData.id)}>
-                        <span class="material-symbols-rounded mr-2">download</span>
-                        Herunterladen
+        <div class="flex flex-col items-center gap-5 min-[1500px]:w-1/2 min-[1200px]:w-2/3 w-full mt-5">
+            {#if viewport.width < 900 && !isEditing && (user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor")}
+                <div class="flex items-center gap-2 w-full">
+                    <Button type="delete" onclick={startDelete}>
+                        <span class="material-symbols-rounded mr-2">delete</span>
+                        Löschen
                     </Button>
-                {/if}
-
-                {#if !isEditing}
-                    <Input title="Noten ID" placeholder="T01" bind:value={scoreData.scoreId} readonly={true} />
-                    <Input title="Titel" placeholder="The Final Countdown" bind:value={scoreData.title}
-                           readonly={true} />
-                    <Input title="Komponist/Band" placeholder="Europe" bind:value={scoreData.artist} readonly={true} />
-                    <Input title="Kategorie" bind:value={appSettings.scoreCategories[scoreData.type]} readonly={true} />
-                    <TabBar contents={["Männerchor", "Gemischterchor"]} selected={originalSelectedChoirType}
-                            disabled={true} />
-
-                    <div class="w-full flex items-start justify-start gap-8">
-                        {#if originalSelectedChoirType === "Männerchor"}
-                            <ChipPicker title="Stimmen" options={["1. Tenor", "2. Tenor", "1. Bass", "2. Bass"]}
-                                        useLock={true}
-                                        bind:selectedOptions={originalSelectedChips}
-                                        lockTooltip="Bitte wählen Sie zuerst alle Stimmen ab, um den Chortyp zu ändern."
-                                        disabled={true} />
-                        {:else}
-                            <ChipPicker title="Stimmen" options={["Tenor", "Bass", "Sopran", "Alt"]} useLock={true}
-                                        bind:selectedOptions={originalSelectedChips}
-                                        lockTooltip="Bitte wählen Sie zuerst alle Stimmen ab, um den Chortyp zu ändern."
-                                        disabled={true} />
-                        {/if}
-                    </div>
-
-                    <FileSelector title="Noten" page="library" wrapContent={true}
-                                  bind:files={scoreData.files} allowEditing={false} documentId={scoreData.id} />
-                {:else}
-                    <Input title="Noten ID" placeholder="T01" bind:value={draft.scoreId} />
-                    <Input title="Titel" placeholder="The Final Countdown" bind:value={draft.title} />
-                    <Input title="Komponist/Band" placeholder="Europe" bind:value={draft.artist} />
-                    <Dropdown title="Kategorie" options={getLibraryCategories(false)}
-                              selected={appSettings.scoreCategories[draft.type]}
-                              onChange={updateCategory} />
-                    <TabBar contents={["Männerchor", "Gemischterchor"]} selected={editedSelectedChoirType}
-                            onChange={updateChoirType}
-                            disabled={editSelectedChips.length > 0} />
-
-                    <div class="w-full flex items-start justify-start gap-8">
-                        {#if editedSelectedChoirType === "Männerchor"}
-                            <ChipPicker title="Stimmen" options={["1. Tenor", "2. Tenor", "1. Bass", "2. Bass"]}
-                                        useLock={true}
-                                        onChange={toggleVoice} bind:selectedOptions={editSelectedChips}
-                                        lockTooltip="Bitte wählen Sie zuerst alle Stimmen ab, um den Chortyp zu ändern." />
-                        {:else}
-                            <ChipPicker title="Stimmen" options={["Tenor", "Bass", "Sopran", "Alt"]} useLock={true}
-                                        onChange={toggleVoice} bind:selectedOptions={editSelectedChips}
-                                        lockTooltip="Bitte wählen Sie zuerst alle Stimmen ab, um den Chortyp zu ändern." />
-                        {/if}
-                    </div>
-
-                    <FileSelector title="Noten" page="library"
-                                  bind:files={draft.files} allowEditing={true} />
-                {/if}
-
-                {#if viewport.width > 900 && !isEditing && (user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor")}
-                    <div class="flex items-center gap-4 w-full">
-                        <Button type="delete" onclick={startDelete}>
-                            <span class="material-symbols-rounded mr-2">delete</span>
-                            Löschen
-                        </Button>
-                        <Button type="primary" onclick={startEditing}>
-                            <span class="material-symbols-rounded mr-2">person_edit</span>
-                            Bearbeiten
-                        </Button>
-                    </div>
-                {/if}
-
-                {#if viewport.width > 900 && !isEditing}
-                    <Button type="secondary" onclick={async () => await downloadScoreFiles(scoreData.id)}>
-                        <span class="material-symbols-rounded mr-2">download</span>
-                        Herunterladen
+                    <Button type="primary" onclick={startEditing}>
+                        <span class="material-symbols-rounded mr-2">person_edit</span>
+                        Bearbeiten
                     </Button>
-                {/if}
+                </div>
+            {/if}
 
-                {#if isEditing}
-                    <div class="flex items-center w-full gap-2">
-                        <Button type="secondary" onclick={cancelEditing} isCancel={true}>Abbrechen</Button>
-                        <Button type="primary" disabled={!hasChanges || isSubmitting}
-                                onclick={async () => await updateScoreData()}>
-                            {#if isSubmitting}
-                                <Spinner light={true} />
-                                <p>Speichern...</p>
-                            {:else}
-                                Speichern
-                            {/if}
-                        </Button>
-                    </div>
-                {/if}
-            </div>
+            {#if viewport.width < 900 && !isEditing}
+                <Button type="secondary" onclick={async () => await downloadScoreFiles(scoreData.id)}>
+                    <span class="material-symbols-rounded mr-2">download</span>
+                    Herunterladen
+                </Button>
+            {/if}
+
+            {#if !isEditing}
+                <Input title="Noten ID" placeholder="T01" bind:value={scoreData.scoreId} readonly={true} />
+                <Input title="Titel" placeholder="The Final Countdown" bind:value={scoreData.title}
+                       readonly={true} />
+                <Input title="Komponist/Band" placeholder="Europe" bind:value={scoreData.artist} readonly={true} />
+                <Input title="Kategorie" bind:value={appSettings.scoreCategories[scoreData.type]} readonly={true} />
+                <TabBar contents={["Männerchor", "Gemischterchor"]} selected={originalSelectedChoirType}
+                        disabled={true} />
+
+                <div class="w-full flex items-start justify-start gap-8">
+                    {#if originalSelectedChoirType === "Männerchor"}
+                        <ChipPicker title="Stimmen" options={["1. Tenor", "2. Tenor", "1. Bass", "2. Bass"]}
+                                    useLock={true}
+                                    bind:selectedOptions={originalSelectedChips}
+                                    lockTooltip="Bitte wählen Sie zuerst alle Stimmen ab, um den Chortyp zu ändern."
+                                    disabled={true} />
+                    {:else}
+                        <ChipPicker title="Stimmen" options={["Tenor", "Bass", "Sopran", "Alt"]} useLock={true}
+                                    bind:selectedOptions={originalSelectedChips}
+                                    lockTooltip="Bitte wählen Sie zuerst alle Stimmen ab, um den Chortyp zu ändern."
+                                    disabled={true} />
+                    {/if}
+                </div>
+
+                <FileSelector title="Noten" page="library" wrapContent={true}
+                              bind:files={scoreData.files} allowEditing={false} documentId={scoreData.id} />
+            {:else}
+                <Input title="Noten ID" placeholder="T01" bind:value={draft.scoreId} />
+                <Input title="Titel" placeholder="The Final Countdown" bind:value={draft.title} />
+                <Input title="Komponist/Band" placeholder="Europe" bind:value={draft.artist} />
+                <Dropdown title="Kategorie" options={getLibraryCategories(false)}
+                          selected={appSettings.scoreCategories[draft.type]}
+                          onChange={updateCategory} />
+                <TabBar contents={["Männerchor", "Gemischterchor"]} selected={editedSelectedChoirType}
+                        onChange={updateChoirType}
+                        disabled={editSelectedChips.length > 0} />
+
+                <div class="w-full flex items-start justify-start gap-8">
+                    {#if editedSelectedChoirType === "Männerchor"}
+                        <ChipPicker title="Stimmen" options={["1. Tenor", "2. Tenor", "1. Bass", "2. Bass"]}
+                                    useLock={true}
+                                    onChange={toggleVoice} bind:selectedOptions={editSelectedChips}
+                                    lockTooltip="Bitte wählen Sie zuerst alle Stimmen ab, um den Chortyp zu ändern." />
+                    {:else}
+                        <ChipPicker title="Stimmen" options={["Tenor", "Bass", "Sopran", "Alt"]} useLock={true}
+                                    onChange={toggleVoice} bind:selectedOptions={editSelectedChips}
+                                    lockTooltip="Bitte wählen Sie zuerst alle Stimmen ab, um den Chortyp zu ändern." />
+                    {/if}
+                </div>
+
+                <FileSelector title="Noten" page="library"
+                              bind:files={draft.files} allowEditing={true} />
+            {/if}
+
+            {#if viewport.width > 900 && !isEditing && (user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor")}
+                <div class="flex items-center gap-4 w-full">
+                    <Button type="delete" onclick={startDelete}>
+                        <span class="material-symbols-rounded mr-2">delete</span>
+                        Löschen
+                    </Button>
+                    <Button type="primary" onclick={startEditing}>
+                        <span class="material-symbols-rounded mr-2">person_edit</span>
+                        Bearbeiten
+                    </Button>
+                </div>
+            {/if}
+
+            {#if viewport.width > 900 && !isEditing}
+                <Button type="secondary" onclick={async () => await downloadScoreFiles(scoreData.id)}>
+                    <span class="material-symbols-rounded mr-2">download</span>
+                    Herunterladen
+                </Button>
+            {/if}
+
+            {#if isEditing}
+                <div class="flex items-center w-full gap-2">
+                    <Button type="secondary" onclick={cancelEditing} isCancel={true}>Abbrechen</Button>
+                    <Button type="primary" disabled={!hasChanges || isSubmitting}
+                            onclick={async () => await updateScoreData()}>
+                        {#if isSubmitting}
+                            <Spinner light={true} />
+                            <p>Speichern...</p>
+                        {:else}
+                            Speichern
+                        {/if}
+                    </Button>
+                </div>
+            {/if}
         </div>
     </div>
 </main>

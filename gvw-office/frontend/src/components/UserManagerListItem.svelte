@@ -15,9 +15,9 @@
 </script>
 
 {#if isMobile && isOrphan}
-    <button class="w-full p-3 pl-4 flex items-center justify-start gap-4 border-b-2 border-gv-border"
+    <button class="w-full pl-2 p-1 flex items-center justify-start gap-2 border-b-2 border-gv-border"
             onclick={async () => await route(`/admin/userManagement/details?id=${id}&editing=false`, { resetFilters: false })}>
-        <span class="material-symbols-rounded text-icon-dt-5 text-gv-dark-text">verified_off</span>
+        <span class="material-symbols-rounded text-icon-dt-6 text-gv-dark-text">verified_off</span>
         <div class="flex flex-col item-start justify-around">
             <p class="text-dt-6 text-gv-dark-text text-left">{name}</p>
             <div class="flex items-center justify-start gap-2">
@@ -29,8 +29,8 @@
         </div>
     </button>
 {:else}
-    <div class="w-full p-3 pl-4 flex items-center justify-start gap-4 border-b-2 border-gv-border">
-        <span class="material-symbols-rounded text-icon-dt-5 text-gv-dark-text">{isOrphan ? "verified_off" : "verified"}</span>
+    <div class="w-full pl-2 p-1 flex items-center justify-start gap-2 border-b-2 border-gv-border">
+        <span class="material-symbols-rounded text-icon-dt-6 text-gv-dark-text">{isOrphan ? "verified_off" : "verified"}</span>
         <div class="flex flex-col item-start justify-around">
             <p class="text-dt-6 text-gv-dark-text">{name}</p>
             <div class="flex items-center justify-start gap-2">
