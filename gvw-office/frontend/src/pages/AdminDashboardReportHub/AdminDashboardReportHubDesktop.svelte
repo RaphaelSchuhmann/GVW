@@ -203,7 +203,7 @@
                                             </div>
                                         </div>
 
-                                        <CollapsableViewer title="Nachricht" expanded={true}>
+                                        <CollapsableViewer title="Nachricht">
                                             <p>{feedbackItemDetails.message}</p>
                                         </CollapsableViewer>
 
@@ -250,7 +250,7 @@
                                             text={severityMap[bugReportItemDetails.severity]}
                                         />
                                         
-                                        <CollapsableViewer title="Nachricht" expanded={true}>
+                                        <CollapsableViewer title="Nachricht">
                                             <p>{bugReportItemDetails.stepsToReproduce}</p>
                                         </CollapsableViewer>
 

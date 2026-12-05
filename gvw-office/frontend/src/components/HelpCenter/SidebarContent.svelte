@@ -11,6 +11,7 @@
         currentCategory = $bindable(""),
         isMobile = false,
         buttons,
+        closeSidebar = () => {},
         ...restProps
     } = $props();
 
@@ -46,6 +47,7 @@
     function selectCategory(e) {
         currentCategory = e.currentTarget.dataset.title;
         helpCenterStore.activeCategory = e.currentTarget.dataset.id;
+        closeSidebar();
     }
 </script>
 

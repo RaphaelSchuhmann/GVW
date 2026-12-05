@@ -14,7 +14,7 @@
     } = $props();
 </script>
 
-<CollapsableViewer title="Details" expanded={true}>
+<CollapsableViewer title="Details">
     <div class="w-full flex flex-col items-start justify-start gap-2">
         {#if userEmail}
             <div class="flex items-center justify-between w-full">

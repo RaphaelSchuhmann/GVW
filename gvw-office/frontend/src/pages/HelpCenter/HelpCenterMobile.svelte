@@ -22,7 +22,7 @@
 
 <ToastStack isMobile={true}/>
 
-<MobileSidebar buttons={appSettings.helpCenterCategories} isOpen={sidebarOpen} />
+<MobileSidebar buttons={appSettings.helpCenterCategories} bind:isOpen={sidebarOpen} />
 
 <SearchModal bind:this={searchModalRef} isMobile={true} />
 
