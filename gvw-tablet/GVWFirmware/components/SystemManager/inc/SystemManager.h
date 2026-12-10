@@ -1,0 +1,8 @@
+#ifndef GVWFIRMWARE_SYSTEMMANAGER_H
+#define GVWFIRMWARE_SYSTEMMANAGER_H
+
+class SystemManager {
+    
+};
+
+#endif //GVWFIRMWARE_SYSTEMMANAGER_H
