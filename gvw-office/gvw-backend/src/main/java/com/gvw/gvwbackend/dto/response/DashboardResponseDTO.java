@@ -6,6 +6,5 @@ import java.util.Map;
 public record DashboardResponseDTO(
     List<DashboardMemberSummaryDTO> members,
     int totalEvents,
-    List<DashboardEventSummaryDTO> upcomingEvents,
-    List<Map<String, String>> upcomingBirthdays,
+    long upcomingEvents,
     int totalScores) {}

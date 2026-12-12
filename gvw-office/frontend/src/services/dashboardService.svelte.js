@@ -47,8 +47,7 @@ export async function loadDashboardData() {
         if (
             !Array.isArray(body?.members) ||
             !Number.isFinite(body?.totalEvents) ||
-            !Array.isArray(body?.upcomingEvents) ||
-            !Array.isArray(body?.upcomingBirthdays) ||
+            !Number.isFinite(body?.upcomingEvents) ||
             !Number.isFinite(body?.totalScores)
         ) {
             addToast({

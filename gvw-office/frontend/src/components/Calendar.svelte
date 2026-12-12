@@ -8,8 +8,11 @@
         isISOString,
         isToday
     } from "../services/dateTimeUtils.js";
+    import EmptyState from "./EmptyState.svelte";
+    import { getDaysWithEventsForMonth } from "../services/calendarService.svelte.js";
 
-    const daysWithEvents = [{ day: 25, month: 11, year: 2026 }, { day: 28, month: 11, year: 2026 }];
+    let daysWithEvents = $state([]);
+    let eventsForSelectedDay = $state([]);
 
     let selected = $state("");
 
@@ -19,6 +22,18 @@
     let selectedDay = $state(todayDay);
 
     let calendar = $derived(buildCalendar(usedYear, usedMonth));
+
+    // Fetch data for current month
+    $effect(() => {
+        if (!usedMonth) return;
+
+        (async () => {
+            const response = await getDaysWithEventsForMonth(usedYear, usedMonth);
+            if (response.success) {
+                daysWithEvents = response.data;
+            }
+        })();
+    });
 
     function buildCalendar(year, month) {
         const days = daysInMonth(year, month);
@@ -99,7 +114,8 @@
     }
 
     function dayHasEvent(day) {
-        return daysWithEvents.filter(d => d.day === day && d.month === usedMonth && d.year === usedYear).length !== 0;
+        const dateStr = `${String(usedYear)}-${String(usedMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        return daysWithEvents.includes(dateStr);
     }
 </script>
 
@@ -131,7 +147,7 @@
         <!-- Calendar Grid -->
         <table class="w-full border-collapse">
             <thead>
-            <tr class="text-gv-light-text text-dt-6">
+            <tr class="text-gv-light-text text-dt-5">
                 <th class="font-normal">Mo</th>
                 <th class="font-normal">Di</th>
                 <th class="font-normal">Mi</th>
@@ -149,7 +165,7 @@
                             {#if day}
                                 <button
                                     type="button"
-                                    class="w-7 h-7 md:w-9 md:h-9 rounded-3 text-dt-8 cursor-pointer transition-colors"
+                                    class="w-8 h-8 md:w-10 md:h-10 rounded-3 text-dt-6 cursor-pointer transition-colors"
                                     class:bg-gv-dark-turquoise={isSelected(day)}
                                     class:text-white={isSelected(day) || isToday(day, usedMonth, usedYear)}
                                     class:bg-gv-primary={isToday(day, usedMonth, usedYear) && !isSelected(day)}
@@ -175,7 +191,27 @@
     <div class="w-full h-0.5 bg-gv-input-bg"></div>
 
     <!-- Day Details -->
-    <div class="flex flex-col w-full items-center justify-end">
+    <div class="flex flex-col w-full items-start justify-end gap-2">
+        {#if selected}
+            <p class="text-gv-dark-text font-medium text-dt-5">Veranstaltungen am {selected}</p>
 
+            <div class="flex flex-col w-full h-full overflow-y-auto items-start justify-start gap-2">
+                {#if eventsForSelectedDay.length > 0}
+                    {#each eventsForSelectedDay as event, i (event.id)}
+                        <div class="flex justify-start gap-2 w-full">
+                            <span class="h-full rounded-full w-1.5 bg-gv-primary-hover"></span>
+                            <div class="flex flex-col items-start justify-start gap-1">
+                                <p class="text-gv-dark-text text-dt-6">{event.title}</p>
+                                <p class="text-gv-dark-text text-dt-6">{event.time}</p>
+                            </div>
+                        </div>
+                    {/each}
+                {:else}
+                    <EmptyState message="Keine Veranstaltungen gefunden" icon="calendar_today" rounded="2" />
+                {/if}
+            </div>
+        {:else}
+            <EmptyState message="Kein Tag ausgewählt" icon="date_range" rounded="2" />
+        {/if}
     </div>
 </div>

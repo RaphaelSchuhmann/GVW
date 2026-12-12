@@ -114,7 +114,7 @@
                             class="material-symbols-rounded text-icon-dt-5 text-gv-secondary-text ml-auto">calendar_today</span>
                     </div>
                     <p class="text-dt-5 text-black w-full text-start">
-                        <span>{dashboardStore.upcomingEvents.length}</span>
+                        <span>{dashboardStore.upcomingEvents}</span>
                         <span class="text-dt-6 text-gv-light-text"> / {dashboardStore.totalEvents}</span>
                     </p>
                 </Card>
