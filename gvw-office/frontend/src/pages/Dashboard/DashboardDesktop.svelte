@@ -17,6 +17,7 @@
     import Spinner from "../../components/Spinner.svelte";
     import Chip from "../../components/Chip.svelte";
     import { viewport } from "../../stores/viewport.svelte.js";
+    import Calendar from "../../components/Calendar.svelte";
 
     /** @type {import("../../components/Modal.svelte").default} */
     let voiceDistributionSettingsModal = null;
@@ -117,37 +118,46 @@
             <div
                 class="w-full flex-1 mt-5 gap-5 flex max-[1300px]:flex-col max-[1300px]:h-[calc(100vh-100px)] h-full min-h-0 max-[1300px]:overflow-y-auto">
                 <!-- Upcoming Events & Birthdays -->
-                <div class="flex flex-col w-full gap-5">
-                    <Card padding="5" fillHeight={viewport.width >= 1300}>
-                        <p class="min-[1200px]:text-dt-3 text-dt-5 text-gv-dark-text w-full text-start flex flex-col mb-3">
-                            <span>Kommende Veranstaltungen</span>
-                        </p>
-                        <div
-                            class="w-full flex-1 min-h-0 overflow-x-hidden overflow-y-auto max-h-[45dvh] flex flex-col items-center pr-2 gap-5">
-                            {#each events as event (event.id)}
-                                <ComingEvent title={event.title} time={event.time} location={event.location}
-                                             type={event.type} />
-                            {/each}
-                        </div>
-                    </Card>
+<!--                <div class="flex flex-col w-full gap-5">-->
+<!--                    <Card padding="5" fillHeight={viewport.width >= 1300}>-->
+<!--                        <p class="min-[1200px]:text-dt-3 text-dt-5 text-gv-dark-text w-full text-start flex flex-col mb-3">-->
+<!--                            <span>Kommende Veranstaltungen</span>-->
+<!--                        </p>-->
+<!--                        <div-->
+<!--                            class="w-full flex-1 min-h-0 overflow-x-hidden overflow-y-auto max-h-[45dvh] flex flex-col items-center pr-2 gap-5">-->
+<!--                            {#each events as event (event.id)}-->
+<!--                                <ComingEvent title={event.title} time={event.time} location={event.location}-->
+<!--                                             type={event.type} />-->
+<!--                            {/each}-->
+<!--                        </div>-->
+<!--                    </Card>-->
 
-                    <Card padding="5" fillHeight={viewport.width >= 1300}>
-                        <p class="min-[1200px]:text-dt-3 text-dt-5 text-gv-dark-text w-full text-start flex flex-col mb-3">
-                            <span>Kommende Geburtstage</span>
+<!--                    <Card padding="5" fillHeight={viewport.width >= 1300}>-->
+<!--                        <p class="min-[1200px]:text-dt-3 text-dt-5 text-gv-dark-text w-full text-start flex flex-col mb-3">-->
+<!--                            <span>Kommende Geburtstage</span>-->
+<!--                        </p>-->
+<!--                        <div-->
+<!--                            class="w-full flex-1 min-h-0 overflow-x-hidden overflow-y-auto max-h-[45dvh] flex flex-col items-center pr-2 gap-5">-->
+<!--                            {#each dashboardStore.upcomingBirthdays as birthday (birthday.id)}-->
+<!--                                <div class="flex items-center w-full">-->
+<!--                                    <p class="text-gv-dark-text text-dt-5">{birthday.name}</p>-->
+<!--                                    <div class="ml-auto">-->
+<!--                                        <Chip text={birthday.date} />-->
+<!--                                    </div>-->
+<!--                                </div>-->
+<!--                            {/each}-->
+<!--                        </div>-->
+<!--                    </Card>-->
+<!--                </div>-->
+
+                <Card padding="5">
+                    <div class="w-full h-full flex flex-col items-center justify-start gap-5">
+                        <p class="text-dt-3 text-gv-dark-text w-full text-start flex flex-col">
+                            Kalendar
                         </p>
-                        <div
-                            class="w-full flex-1 min-h-0 overflow-x-hidden overflow-y-auto max-h-[45dvh] flex flex-col items-center pr-2 gap-5">
-                            {#each dashboardStore.upcomingBirthdays as birthday (birthday.id)}
-                                <div class="flex items-center w-full">
-                                    <p class="text-gv-dark-text text-dt-5">{birthday.name}</p>
-                                    <div class="ml-auto">
-                                        <Chip text={birthday.date} />
-                                    </div>
-                                </div>
-                            {/each}
-                        </div>
-                    </Card>
-                </div>
+                        <Calendar />
+                    </div>
+                </Card>
 
                 <!-- Voice distribution -->
                 <Card padding="5">
