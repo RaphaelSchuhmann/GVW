@@ -155,7 +155,8 @@ public class CalendarService {
                             "date", Map.of("$lt", endDate)))),
             "fields", List.of("title", "time", "date", "mode", "recurrence"));
 
-    List<EventEntry> eventEntries = dbService.findAllByQuery("events", eventQuery, EventEntry.class);
+    List<EventEntry> eventEntries =
+        dbService.findAllByQuery("events", eventQuery, EventEntry.class);
 
     String regex = String.format("^[0-9]{4}-%02d-%02d", month + 1, day);
 

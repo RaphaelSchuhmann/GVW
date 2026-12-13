@@ -56,7 +56,7 @@
             if (!isCurrent() || !response.success) return;
             daysWithEvents = response.data;
 
-            if (selectedInView) {
+            if (selectedInView && selSeq === selectSeq) {
                 const entries = await getEntriesForDay(year, month, day);
                 if (!isCurrent() || selSeq !== selectSeq) return;
                 eventsForSelectedDay = entries;

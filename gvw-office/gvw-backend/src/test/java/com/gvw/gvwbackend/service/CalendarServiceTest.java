@@ -252,7 +252,8 @@ class CalendarServiceTest {
   @Test
   void getDaysWithEventsInMonth_UnsupportedYear_ThrowsBadRequest() {
     assertThrows(
-        BadRequestException.class, () -> calendarService.getDaysWithEventsInMonth(0, Integer.MAX_VALUE));
+        BadRequestException.class,
+        () -> calendarService.getDaysWithEventsInMonth(0, Integer.MAX_VALUE));
   }
 
   // ---------- getEntriesForDay: events ----------

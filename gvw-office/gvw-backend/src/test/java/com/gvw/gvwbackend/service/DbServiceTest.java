@@ -232,8 +232,7 @@ class DbServiceTest {
   @Test
   void findAllByQuery_SetsLimitToDocumentCount() {
     Map<String, Object> query = Map.of("selector", Map.of("test", "value"));
-    Map<String, Object> expectedQuery =
-        Map.of("selector", Map.of("test", "value"), "limit", 42L);
+    Map<String, Object> expectedQuery = Map.of("selector", Map.of("test", "value"), "limit", 42L);
 
     when(restTemplate.getForObject(eq(BASE_URL + "/test_db"), eq(Map.class)))
         .thenReturn(Map.of("doc_count", 42));

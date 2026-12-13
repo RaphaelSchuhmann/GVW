@@ -232,7 +232,14 @@ public class EventService {
       event.setMode(event.getMode().toLowerCase(Locale.ROOT));
     }
 
+    event.setRecurrence(normalizeRecurrence(event.getRecurrence()));
+
     event.setRev(request.rev());
+
+    if (!validateRecurrence(event.getMode(), event.getRecurrence())) {
+      throw new BadRequestException(
+          String.valueOf(ErrorDomain.EVENTS.createCode(ErrorAction.UPDATE, 400)));
+    }
 
     String rev = dbService.update("events", event.getId(), event);
 
@@ -264,7 +271,7 @@ public class EventService {
     if (mode.equalsIgnoreCase("monthly")
         && recurrence.getMonthlyKind() != null
         && !recurrence.getMonthlyKind().isBlank()) {
-      return switch (recurrence.getMonthlyKind()) {
+      return switch (recurrence.getMonthlyKind().trim()) {
         case "weekday" ->
             isValidIntInRange(recurrence.getWeekDay(), 1, 7)
                 && isValidIntInRange(recurrence.getOrdinal(), 1, 5);
@@ -286,6 +293,23 @@ public class EventService {
     }
   }
 
+  private Event.Recurrence normalizeRecurrence(Event.Recurrence recurrence) {
+    if (recurrence == null) return null;
+
+    recurrence.setMonthlyKind(trimToNull(recurrence.getMonthlyKind()));
+    recurrence.setDayOfMonth(trimToNull(recurrence.getDayOfMonth()));
+    recurrence.setWeekDay(trimToNull(recurrence.getWeekDay()));
+    recurrence.setOrdinal(trimToNull(recurrence.getOrdinal()));
+
+    return recurrence;
+  }
+
+  private String trimToNull(String value) {
+    if (value == null) return null;
+    String trimmed = value.trim();
+    return trimmed.isEmpty() ? null : trimmed;
+  }
+
   private Event createEventFromRequest(AddEventRequestDTO request) {
     Event event = new Event();
     event.setTitle(request.title());
@@ -296,7 +320,7 @@ public class EventService {
     event.setDescription(request.description());
     event.setMode(request.mode().toLowerCase(Locale.ROOT));
     event.setStatus(request.status());
-    event.setRecurrence(request.recurrence());
+    event.setRecurrence(normalizeRecurrence(request.recurrence()));
 
     return event;
   }
