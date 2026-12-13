@@ -136,22 +136,22 @@
     <div class="flex flex-col w-full shrink-0 items-center justify-end gap-2">
         <!-- Calendar Controls -->
         <div class="flex items-center w-full">
-            <p class="text-dt-5 text-gv-dark-text">{`${monthNumberToDisplayMap[usedMonth]} ${usedYear}`}</p>
+            <p class="min-[768px]:text-dt-5 text-dt-7 text-gv-dark-text">{`${monthNumberToDisplayMap[usedMonth]} ${usedYear}`}</p>
             <div class="flex items-center gap-2 ml-auto">
                 <button
                     class="flex items-center justify-center p-1 cursor-pointer hover:bg-gv-hover-effect rounded-2"
                     onclick={goToCurrentMonthAndYear}>
-                    <span class="material-symbols-rounded text-icon-dt-5">today</span>
+                    <span class="material-symbols-rounded min-[768px]:text-icon-dt-5 text-icon-dt-6">today</span>
                 </button>
                 <button
                     class="flex items-center justify-center p-1 cursor-pointer hover:bg-gv-hover-effect rounded-2"
                     onclick={prevMonth}>
-                    <span class="material-symbols-rounded text-icon-dt-5">chevron_left</span>
+                    <span class="material-symbols-rounded min-[768px]:text-icon-dt-5 text-icon-dt-6">chevron_left</span>
                 </button>
                 <button
                     class="flex items-center justify-center p-1 cursor-pointer hover:bg-gv-hover-effect rounded-2"
                     onclick={nextMonth}>
-                    <span class="material-symbols-rounded text-icon-dt-5">chevron_right</span>
+                    <span class="material-symbols-rounded min-[768px]:text-icon-dt-5 text-icon-dt-6">chevron_right</span>
                 </button>
             </div>
         </div>
@@ -159,7 +159,7 @@
         <!-- Calendar Grid -->
         <table class="w-full border-collapse">
             <thead>
-            <tr class="text-gv-light-text text-dt-5">
+            <tr class="text-gv-light-text min-[768px]:text-dt-5 text-dt-7">
                 <th class="font-normal">Mo</th>
                 <th class="font-normal">Di</th>
                 <th class="font-normal">Mi</th>
@@ -177,7 +177,7 @@
                             {#if day}
                                 <button
                                     type="button"
-                                    class="w-8 h-8 md:w-10 md:h-10 rounded-3 text-dt-6 cursor-pointer transition-colors"
+                                    class="w-8 h-8 md:w-10 md:h-10 rounded-3 min-[768px]:text-dt-6 text-dt-8 cursor-pointer transition-colors"
                                     class:bg-gv-dark-turquoise={isSelected(day)}
                                     class:text-white={isSelected(day) || isToday(day, usedMonth, usedYear)}
                                     class:bg-gv-primary={isToday(day, usedMonth, usedYear) && !isSelected(day)}
@@ -205,16 +205,16 @@
     <!-- Day Details -->
     <div class="flex flex-col w-full flex-1 min-h-0 max-h-60 items-start justify-start gap-2 overflow-hidden">
         {#if selected}
-            <p class="text-gv-dark-text font-medium text-dt-5">Veranstaltungen am {selected}</p>
+            <p class="text-gv-dark-text font-medium min-[768px]:text-dt-5 text-dt-6">Veranstaltungen am {selected}</p>
 
             <div class="flex flex-col w-full flex-1 min-h-0 overflow-y-auto items-start justify-start gap-2">
                 {#if eventsForSelectedDay.length > 0}
                     {#each eventsForSelectedDay as event, i (event.id)}
                         <div class="flex justify-start gap-2 w-full">
-                            <span class="self-stretch rounded-full w-1.5 bg-gv-primary-hover"></span>
+                            <span class="self-stretch rounded-full min-[768px]:w-1.5 w-1 bg-gv-primary-hover"></span>
                             <div class="flex flex-col items-start justify-start gap-1">
-                                <p class="text-gv-dark-text text-dt-6">{event.title}</p>
-                                <p class="text-gv-dark-text text-dt-6">{formatEventTime(event)}</p>
+                                <p class="text-gv-dark-text min-[768px]:text-dt-6 text-dt-7">{event.title}</p>
+                                <p class="text-gv-dark-text min-[768px]:text-dt-6 text-dt-7">{formatEventTime(event)}</p>
                             </div>
                         </div>
                     {/each}
