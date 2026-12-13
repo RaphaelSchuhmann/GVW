@@ -116,7 +116,7 @@
                 <Card padding="5">
                     <div class="w-full h-full flex flex-col items-center justify-start gap-5">
                         <p class="text-dt-3 text-gv-dark-text w-full text-start flex flex-col">
-                            Kalendar
+                            Kalender
                         </p>
                         <Calendar />
                     </div>

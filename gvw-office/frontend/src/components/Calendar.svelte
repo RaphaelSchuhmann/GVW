@@ -9,10 +9,14 @@
         isToday
     } from "../services/dateTimeUtils.js";
     import EmptyState from "./EmptyState.svelte";
+    import Spinner from "./Spinner.svelte";
     import { getDaysWithEventsForMonth, getEntriesForDay } from "../services/calendarService.svelte.js";
+    import { lastRefresh } from "../stores/sseStore.svelte.js";
+    import { untrack } from "svelte";
 
     let daysWithEvents = $state([]);
     let eventsForSelectedDay = $state([]);
+    let loadingEntries = $state(false);
 
     let selected = $state("");
 
@@ -23,16 +27,41 @@
 
     let calendar = $derived(buildCalendar(usedYear, usedMonth));
 
-    // Fetch data for current month
+    let loadSeq = 0;
+    let selectSeq = 0;
+    let monthFetchChain = Promise.resolve();
+
+    // Fetch data for current month and selected day
     $effect(() => {
+        const _eventsRefresh = lastRefresh.EVENTS;
+        const _membersRefresh = lastRefresh.MEMBERS;
+
         if (usedMonth == null) return;
 
-        (async () => {
-            const response = await getDaysWithEventsForMonth(usedYear, usedMonth);
-            if (response.success) {
-                daysWithEvents = response.data;
+        const seq = ++loadSeq;
+        const year = usedYear;
+        const month = usedMonth;
+        const selectedDate = untrack(() => selected);
+        const selectedParts = selectedDate ? selectedDate.split(".").map(Number) : null;
+        const selectedInView = selectedParts && selectedParts[2] === year && selectedParts[1] - 1 === month;
+        const day = selectedInView ? selectedParts[0] : null;
+        const selSeq = selectSeq;
+
+        const isCurrent = () => seq === loadSeq && year === usedYear && month === usedMonth;
+
+        monthFetchChain = monthFetchChain.then(async () => {
+            if (!isCurrent()) return;
+
+            const response = await getDaysWithEventsForMonth(year, month);
+            if (!isCurrent() || !response.success) return;
+            daysWithEvents = response.data;
+
+            if (selectedInView) {
+                const entries = await getEntriesForDay(year, month, day);
+                if (!isCurrent() || selSeq !== selectSeq) return;
+                eventsForSelectedDay = entries;
             }
-        })();
+        }).catch(() => {});
     });
 
     function buildCalendar(year, month) {
@@ -82,21 +111,35 @@
         const dateStr = `${String(day).padStart(2, "0")}.${String(usedMonth + 1).padStart(2, "0")}.${usedYear}`;
 
         if (selectedDay === day && selected === dateStr) {
+            selectSeq++;
             selectedDay = todayDay;
             selected = "";
+            loadingEntries = false;
 
             eventsForSelectedDay = [];
         } else {
+            selectSeq++;
+            const seq = selectSeq;
+            const requestedDate = dateStr;
             selectedDay = day;
             selected = dateStr;
+            eventsForSelectedDay = [];
+            loadingEntries = true;
 
-            eventsForSelectedDay = await getEntriesForDay(usedYear, usedMonth, day);
+            try {
+                const entries = await getEntriesForDay(usedYear, usedMonth, day);
+                if (seq !== selectSeq || selected !== requestedDate) return;
+                eventsForSelectedDay = entries;
+            } finally {
+                if (seq === selectSeq) loadingEntries = false;
+            }
         }
     }
 
     function goToCurrentMonthAndYear() {
-        usedMonth = currentMonth;
-        usedYear = currentYear;
+        const now = new Date();
+        usedMonth = now.getMonth();
+        usedYear = now.getFullYear();
     }
 
     function nextMonth() {
@@ -208,7 +251,11 @@
             <p class="text-gv-dark-text font-medium min-[768px]:text-dt-5 text-dt-6">Veranstaltungen am {selected}</p>
 
             <div class="flex flex-col w-full flex-1 min-h-0 overflow-y-auto items-start justify-start gap-2">
-                {#if eventsForSelectedDay.length > 0}
+                {#if loadingEntries}
+                    <div class="flex w-full flex-1 items-center justify-center">
+                        <Spinner simple={true} width="1/4" />
+                    </div>
+                {:else if eventsForSelectedDay.length > 0}
                     {#each eventsForSelectedDay as event, i (event.id)}
                         <div class="flex justify-start gap-2 w-full">
                             <span class="self-stretch rounded-full min-[768px]:w-1.5 w-1 bg-gv-primary-hover"></span>

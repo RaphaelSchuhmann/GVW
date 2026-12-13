@@ -46,6 +46,8 @@ export async function getEntriesForDay(year, month, day) {
 
     try {
         const { resp, body } = await apiGetCalendarEntriesForDay(year, month, day, controller.signal);
+        if (controller.signal.aborted) return [];
+
         const normalized = normalizeResponse(resp);
 
         if (handleGlobalApiError(normalized)) return [];

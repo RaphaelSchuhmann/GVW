@@ -54,6 +54,10 @@ export async function apiGetDaysWithEventsForMonth(year, month) {
 export async function apiGetCalendarEntriesForDay(year, month, day, signal) {
     const resp = await httpGet(`${apiUrl}/calendar/${year}/${month}/${day}`, "", true, signal);
     if (!resp) return { resp: null, body: null };
-    const body = await parseBodySafe(resp);
-    return { resp, body };
+    try {
+        const body = await parseBodySafe(resp);
+        return { resp, body };
+    } catch (err) {
+        return { resp: null, body: null };
+    }
 }

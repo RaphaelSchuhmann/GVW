@@ -10,7 +10,7 @@
         getWeekDayFromDateStringMondayFirst, getDayOfMonthFromDate
     } from "../services/eventsService.svelte";
     import { fetchAndSetRaw } from "../services/filterService.svelte";
-    import { formatISODateString, ISOToGermanDateLocal } from "../services/dateTimeUtils.js";
+    import { formatISODateString } from "../services/dateTimeUtils.js";
     import Spinner from "./Spinner.svelte";
     import Button from "./Button.svelte";
     import Checkbox from "./Checkbox.svelte";
@@ -82,8 +82,7 @@
 
         if (eventInput.mode === "monthly") {
             if (eventInput.recurrence.monthlyKind === "date") {
-                const germanDate = ISOToGermanDateLocal(eventInput.date);
-                eventInput.recurrence.dayOfMonth = germanDate.split(".").map(Number)[0];
+                eventInput.recurrence.dayOfMonth = getDayOfMonthFromDate(eventInput.date);
                 delete eventInput.recurrence.weekDay;
                 delete eventInput.recurrence.ordinal;
             } else {
@@ -121,6 +120,14 @@
 
     function hide() {
         if (modalRef) modalRef.hideModal();
+    }
+
+    function setMonthlyKindToWeekday() {
+        eventInput.recurrence.monthlyKind = "weekday";
+    }
+
+    function setMonthlyKindToDate() {
+        eventInput.recurrence.monthlyKind = "date";
     }
 
     function changeMode(val) { eventInput.mode = modeMap[val] }
@@ -174,11 +181,13 @@
             <Checkbox
                 title="Am gleichen Datum"
                 isChecked={eventInput.recurrence.monthlyKind === "date"}
+                onChange={setMonthlyKindToDate}
             />
 
             <Checkbox
                 title="Am gleichen Wochentag"
                 isChecked={eventInput.recurrence.monthlyKind === "weekday"}
+                onChange={setMonthlyKindToWeekday}
             />
         </div>
 
