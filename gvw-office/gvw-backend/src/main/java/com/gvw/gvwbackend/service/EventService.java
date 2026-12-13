@@ -11,6 +11,7 @@ import com.gvw.gvwbackend.mapper.EventMapper;
 import com.gvw.gvwbackend.model.Event;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -227,6 +228,10 @@ public class EventService {
 
     eventMapper.updateEventFromDto(request, event);
 
+    if (event.getMode() != null) {
+      event.setMode(event.getMode().toLowerCase(Locale.ROOT));
+    }
+
     event.setRev(request.rev());
 
     String rev = dbService.update("events", event.getId(), event);
@@ -261,16 +266,24 @@ public class EventService {
         && !recurrence.getMonthlyKind().isBlank()) {
       return switch (recurrence.getMonthlyKind()) {
         case "weekday" ->
-            recurrence.getWeekDay() != null
-                && !recurrence.getWeekDay().isBlank()
-                && recurrence.getOrdinal() != null
-                && !recurrence.getOrdinal().isBlank();
-        case "date" -> recurrence.getDayOfMonth() != null && !recurrence.getDayOfMonth().isBlank();
+            isValidIntInRange(recurrence.getWeekDay(), 1, 7)
+                && isValidIntInRange(recurrence.getOrdinal(), 1, 5);
+        case "date" -> isValidIntInRange(recurrence.getDayOfMonth(), 1, 31);
         default -> false;
       };
     }
 
     return false;
+  }
+
+  private boolean isValidIntInRange(String value, int min, int max) {
+    if (value == null || value.isBlank()) return false;
+    try {
+      int parsed = Integer.parseInt(value.trim());
+      return parsed >= min && parsed <= max;
+    } catch (NumberFormatException e) {
+      return false;
+    }
   }
 
   private Event createEventFromRequest(AddEventRequestDTO request) {
@@ -281,7 +294,7 @@ public class EventService {
     event.setTime(request.time());
     event.setLocation(request.location());
     event.setDescription(request.description());
-    event.setMode(request.mode());
+    event.setMode(request.mode().toLowerCase(Locale.ROOT));
     event.setStatus(request.status());
     event.setRecurrence(request.recurrence());
 

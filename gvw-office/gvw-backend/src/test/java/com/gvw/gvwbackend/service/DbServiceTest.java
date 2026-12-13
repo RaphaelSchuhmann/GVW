@@ -230,6 +230,30 @@ class DbServiceTest {
   }
 
   @Test
+  void findAllByQuery_SetsLimitToDocumentCount() {
+    Map<String, Object> query = Map.of("selector", Map.of("test", "value"));
+    Map<String, Object> expectedQuery =
+        Map.of("selector", Map.of("test", "value"), "limit", 42L);
+
+    when(restTemplate.getForObject(eq(BASE_URL + "/test_db"), eq(Map.class)))
+        .thenReturn(Map.of("doc_count", 42));
+
+    String json = "{\"docs\":[]}";
+    when(restTemplate.postForObject(
+            eq(BASE_URL + "/test_db/_find"), eq(expectedQuery), eq(String.class)))
+        .thenReturn(json);
+    doReturn(Map.of("docs", List.of()))
+        .when(objectMapper)
+        .readValue(eq(json), any(tools.jackson.core.type.TypeReference.class));
+
+    List<Map> result = dbService.findAllByQuery("test_db", query, Map.class);
+
+    assertTrue(result.isEmpty());
+    verify(restTemplate)
+        .postForObject(eq(BASE_URL + "/test_db/_find"), eq(expectedQuery), eq(String.class));
+  }
+
+  @Test
   void findByQuery_EmptyResponse_ReturnsEmptyList() {
     Map<String, Object> query = Map.of("selector", Map.of("test", "value"));
     when(restTemplate.postForObject(eq(BASE_URL + "/test_db/_find"), eq(query), eq(String.class)))

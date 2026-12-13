@@ -8,6 +8,7 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -39,21 +40,23 @@ public class CalendarService {
 
   public List<String> getDaysWithEventsInMonth(int month, int year) {
     if (month < 0 || month > 11 || year < 1) {
-      throw new BadRequestException(
-          String.valueOf(ErrorDomain.CALENDAR.createCode(ErrorAction.READ_ALL, 400)));
+      throw badRequest();
     }
 
-    YearMonth yearMonth = YearMonth.of(year, month + 1);
+    YearMonth yearMonth;
+    try {
+      yearMonth = YearMonth.of(year, month + 1);
+    } catch (DateTimeException e) {
+      throw badRequest();
+    }
 
-    String startDate =
-        yearMonth.atDay(1).atStartOfDay(ZoneOffset.UTC).format(DateTimeFormatter.ISO_INSTANT);
+    DateTimeFormatter formatter =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
+
+    String startDate = yearMonth.atDay(1).atStartOfDay(ZoneOffset.UTC).format(formatter);
 
     String endDate =
-        yearMonth
-            .plusMonths(1)
-            .atDay(1)
-            .atStartOfDay(ZoneOffset.UTC)
-            .format(DateTimeFormatter.ISO_INSTANT);
+        yearMonth.plusMonths(1).atDay(1).atStartOfDay(ZoneOffset.UTC).format(formatter);
 
     Map<String, Object> eventQuery =
         Map.of(
@@ -61,18 +64,20 @@ public class CalendarService {
                 Map.of(
                     "$or",
                     List.of(
-                        Map.of("mode", "single", "date", Map.of("$gte", startDate, "$lt", endDate)),
                         Map.of(
-                            "mode", "weekly",
+                            "mode", Map.of("$regex", "(?i)^single$"),
+                            "date", Map.of("$gte", startDate, "$lt", endDate)),
+                        Map.of(
+                            "mode", Map.of("$regex", "(?i)^weekly$"),
                             "status", Map.of("$ne", "finished"),
                             "date", Map.of("$lt", endDate)),
                         Map.of(
-                            "mode", "monthly",
+                            "mode", Map.of("$regex", "(?i)^monthly$"),
                             "status", Map.of("$ne", "finished"),
                             "date", Map.of("$lt", endDate)))),
             "fields", List.of("date", "mode", "recurrence"));
 
-    List<EventDate> eventDates = dbService.findByQuery("events", eventQuery, EventDate.class);
+    List<EventDate> eventDates = dbService.findAllByQuery("events", eventQuery, EventDate.class);
 
     List<String> eventDatesForMonth = new ArrayList<>();
 
@@ -96,7 +101,7 @@ public class CalendarService {
                         Map.of("isMarried", true, "marriedSince", Map.of("$regex", regex)))),
             "fields", List.of("birthdate", "marriedSince", "isMarried"));
 
-    List<MemberDates> members = dbService.findByQuery("members", memberQuery, MemberDates.class);
+    List<MemberDates> members = dbService.findAllByQuery("members", memberQuery, MemberDates.class);
 
     List<String> memberDates =
         members.stream()
@@ -115,11 +120,15 @@ public class CalendarService {
 
   public List<CalendarEntry> getEntriesForDay(int year, int month, int day) {
     if (month < 0 || month > 11 || year < 1 || day < 1) {
-      throw new BadRequestException(
-          String.valueOf(ErrorDomain.CALENDAR.createCode(ErrorAction.READ_ALL, 400)));
+      throw badRequest();
     }
 
-    LocalDate date = LocalDate.of(year, month + 1, day);
+    LocalDate date;
+    try {
+      date = LocalDate.of(year, month + 1, day);
+    } catch (DateTimeException e) {
+      throw badRequest();
+    }
 
     DateTimeFormatter formatter =
         DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
@@ -133,18 +142,20 @@ public class CalendarService {
                 Map.of(
                     "$or",
                     List.of(
-                        Map.of("mode", "single", "date", Map.of("$gte", startDate, "$lt", endDate)),
                         Map.of(
-                            "mode", "weekly",
+                            "mode", Map.of("$regex", "(?i)^single$"),
+                            "date", Map.of("$gte", startDate, "$lt", endDate)),
+                        Map.of(
+                            "mode", Map.of("$regex", "(?i)^weekly$"),
                             "status", Map.of("$ne", "finished"),
                             "date", Map.of("$lt", endDate)),
                         Map.of(
-                            "mode", "monthly",
+                            "mode", Map.of("$regex", "(?i)^monthly$"),
                             "status", Map.of("$ne", "finished"),
                             "date", Map.of("$lt", endDate)))),
             "fields", List.of("title", "time", "date", "mode", "recurrence"));
 
-    List<EventEntry> eventEntries = dbService.findByQuery("events", eventQuery, EventEntry.class);
+    List<EventEntry> eventEntries = dbService.findAllByQuery("events", eventQuery, EventEntry.class);
 
     String regex = String.format("^[0-9]{4}-%02d-%02d", month + 1, day);
 
@@ -159,7 +170,7 @@ public class CalendarService {
             "fields", List.of("name", "surname", "birthdate", "marriedSince", "isMarried"));
 
     List<MemberEntry> memberEntries =
-        dbService.findByQuery("members", memberQuery, MemberEntry.class);
+        dbService.findAllByQuery("members", memberQuery, MemberEntry.class);
 
     List<CalendarEntry> calendarEntries = new ArrayList<>();
 
@@ -206,13 +217,25 @@ public class CalendarService {
 
   private boolean occursOn(
       String eventDate, String mode, EventRecurrence recurrence, LocalDate targetDate) {
+    try {
+      return occursOnUnsafe(eventDate, mode, recurrence, targetDate);
+    } catch (RuntimeException e) {
+      log.warn("Skipping event with invalid data: {}", eventDate, e);
+      return false;
+    }
+  }
+
+  private boolean occursOnUnsafe(
+      String eventDate, String mode, EventRecurrence recurrence, LocalDate targetDate) {
     LocalDate startDate = Instant.parse(eventDate).atZone(ZoneOffset.UTC).toLocalDate();
 
     if (targetDate.isBefore(startDate)) {
       return false;
     }
 
-    return switch (mode) {
+    String normalizedMode = mode == null ? "" : mode.toLowerCase(Locale.ROOT);
+
+    return switch (normalizedMode) {
       case "single" -> targetDate.equals(startDate);
 
       case "weekly" -> targetDate.getDayOfWeek() == startDate.getDayOfWeek();
@@ -246,6 +269,14 @@ public class CalendarService {
   }
 
   private String replaceYear(String date, int year) {
-    return date == null ? null : year + date.substring(4);
+    if (date == null || date.length() < 10) {
+      return null;
+    }
+    return year + date.substring(4, 10);
+  }
+
+  private BadRequestException badRequest() {
+    return new BadRequestException(
+        String.valueOf(ErrorDomain.CALENDAR.createCode(ErrorAction.READ_ALL, 400)));
   }
 }

@@ -144,6 +144,67 @@ class EventServiceTest {
   }
 
   @Test
+  void addEvent_MonthlyDateOutOfRange_ThrowsBadRequest() {
+    Event.Recurrence recurrence = new Event.Recurrence();
+    recurrence.setMonthlyKind("date");
+    recurrence.setDayOfMonth("32");
+    AddEventRequestDTO request =
+        new AddEventRequestDTO(
+            "New Event",
+            "rehearsal",
+            Instant.now().plusSeconds(3600).toString(),
+            LocalTime.of(18, 0),
+            "Hall",
+            "Description",
+            "upcoming",
+            "monthly",
+            recurrence);
+
+    assertThrows(BadRequestException.class, () -> eventService.addEvent(request));
+  }
+
+  @Test
+  void addEvent_MonthlyWeekdayOutOfRange_ThrowsBadRequest() {
+    Event.Recurrence recurrence = new Event.Recurrence();
+    recurrence.setMonthlyKind("weekday");
+    recurrence.setWeekDay("8");
+    recurrence.setOrdinal("2");
+    AddEventRequestDTO request =
+        new AddEventRequestDTO(
+            "New Event",
+            "rehearsal",
+            Instant.now().plusSeconds(3600).toString(),
+            LocalTime.of(18, 0),
+            "Hall",
+            "Description",
+            "upcoming",
+            "monthly",
+            recurrence);
+
+    assertThrows(BadRequestException.class, () -> eventService.addEvent(request));
+  }
+
+  @Test
+  void addEvent_MonthlyNonNumericRecurrence_ThrowsBadRequest() {
+    Event.Recurrence recurrence = new Event.Recurrence();
+    recurrence.setMonthlyKind("date");
+    recurrence.setDayOfMonth("abc");
+    AddEventRequestDTO request =
+        new AddEventRequestDTO(
+            "New Event",
+            "rehearsal",
+            Instant.now().plusSeconds(3600).toString(),
+            LocalTime.of(18, 0),
+            "Hall",
+            "Description",
+            "upcoming",
+            "monthly",
+            recurrence);
+
+    assertThrows(BadRequestException.class, () -> eventService.addEvent(request));
+  }
+
+  @Test
   void deleteEvent_Success() {
     when(dbService.findById("events", "event-1", Event.class)).thenReturn(event);
 
