@@ -44,7 +44,8 @@ public enum ErrorDomain {
   TEXT_EDITOR(14),
   HELP_CENTER(15),
   FILE_SERVICE(16),
-  DEPLOYMENT(17);
+  DEPLOYMENT(17),
+  CALENDAR(18);
 
   private final int id;
 

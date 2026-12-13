@@ -1,14 +1,12 @@
 package com.gvw.gvwbackend.service;
 
 import com.gvw.gvwbackend.dto.response.AdminDashboardResponseDTO;
-import com.gvw.gvwbackend.dto.response.DashboardEventSummaryDTO;
 import com.gvw.gvwbackend.dto.response.DashboardMemberSummaryDTO;
 import com.gvw.gvwbackend.dto.response.DashboardResponseDTO;
 import com.gvw.gvwbackend.model.*;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.Function;
@@ -32,7 +30,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class DashboardService {
   private final DbService dbService;
-  private final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd.MM");
 
   public DashboardService(DbService dbService) {
     this.dbService = dbService;
@@ -50,70 +47,19 @@ public class DashboardService {
    * @return aggregated dashboard data
    */
   public DashboardResponseDTO getUserDashboardData() {
-    // Load only member fields required for dashboard statistics.
-    // Full member data is intentionally not exposed here.
     List<Member> members = dbService.findAll("members", Member.class);
-
     List<DashboardMemberSummaryDTO> responseMemberData =
         members.stream()
             .map(m -> new DashboardMemberSummaryDTO(m.getStatus(), m.getVoice()))
             .toList();
 
-    // Get the 10 closest upcoming birthdays
-    List<Member> sortedMembers = sortMembersByUpcomingBirthday(members);
-
-    List<Map<String, String>> upcomingBirthdays =
-        sortedMembers.stream()
-            .limit(10)
-            .map(
-                member -> {
-                  LocalDate birthdate = parseToLocalDate(member.getBirthdate());
-
-                  return Map.of(
-                      "id",
-                      member.getId(),
-                      "name",
-                      member.getName() + " " + member.getSurname(),
-                      "date",
-                      formatter.format(birthdate));
-                })
-            .toList();
-
-    // Only upcoming events are relevant for the dashboard preview.
-    // Finished events remain available through the event management view.
     List<Event> events = dbService.findAll("events", Event.class);
-
-    List<Event> upcomingEvents =
-        events.stream()
-            .filter(event -> "upcoming".equals(event.getStatus()))
-            .sorted(
-                Comparator.comparing(
-                    Event::getDate, Comparator.nullsLast(Comparator.naturalOrder())))
-            .limit(3)
-            .toList();
-
-    List<DashboardEventSummaryDTO> responseUpcomingEventData =
-        upcomingEvents.stream()
-            .map(
-                m ->
-                    new DashboardEventSummaryDTO(
-                        m.getId(),
-                        m.getTitle(),
-                        m.getDate(),
-                        m.getTime(),
-                        m.getLocation(),
-                        m.getType(),
-                        m.getMode(),
-                        m.getRecurrence()))
-            .toList();
-
     List<Score> scores = dbService.findAll("library", Score.class);
 
     return new DashboardResponseDTO(
         responseMemberData,
         events.size(),
-        responseUpcomingEventData,
-        upcomingBirthdays,
+        events.stream().filter(event -> "upcoming".equals(event.getStatus())).count(),
         scores.size());
   }
 

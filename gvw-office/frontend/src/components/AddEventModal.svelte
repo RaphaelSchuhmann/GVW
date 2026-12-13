@@ -82,7 +82,7 @@
 
         if (eventInput.mode === "monthly") {
             if (eventInput.recurrence.monthlyKind === "date") {
-                eventInput.recurrence.dayOfMonth = Number(eventInput.date.split(".")[0]);
+                eventInput.recurrence.dayOfMonth = getDayOfMonthFromDate(eventInput.date);
                 delete eventInput.recurrence.weekDay;
                 delete eventInput.recurrence.ordinal;
             } else {
@@ -124,14 +124,10 @@
 
     function setMonthlyKindToWeekday() {
         eventInput.recurrence.monthlyKind = "weekday";
-        eventInput.recurrence.weekDay = weekDay;
-        eventInput.recurrence.ordinal = ordinal;
     }
 
     function setMonthlyKindToDate() {
         eventInput.recurrence.monthlyKind = "date";
-        const [day] = eventInput.date.split(".").map(Number);
-        eventInput.recurrence.dayOfMonth = day;
     }
 
     function changeMode(val) { eventInput.mode = modeMap[val] }

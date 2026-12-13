@@ -167,6 +167,7 @@ export const fontSizeMap = {
 export const roundedMap = {
     "1": "rounded-1",
     "2": "rounded-2",
+    "3": "rounded-3",
     "full": "rounded-full",
     "": "rounded-none"
 }

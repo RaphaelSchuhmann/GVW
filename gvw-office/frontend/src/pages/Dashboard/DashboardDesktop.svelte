@@ -2,21 +2,19 @@
     import { user } from "../../stores/user.svelte";
     import { appSettings } from "../../stores/appSettings.svelte.js";
     import { tryUpdateMaxMembers } from "../../services/appSettingsService.svelte";
+    import { dashboardStore } from "../../stores/dashboard.svelte.js";
+    import { getVoiceCounts } from "../../services/dashboardService.svelte.js";
 
     import ToastStack from "../../components/ToastStack.svelte";
     import DesktopSidebar from "../../components/DesktopSidebar.svelte";
     import PageHeader from "../../components/PageHeader.svelte";
     import Card from "../../components/Card.svelte";
-    import ComingEvent from "../../components/ComingEvent.svelte";
     import VoiceDistribution from "../../components/VoiceDistribution.svelte";
     import Modal from "../../components/Modal.svelte";
     import Input from "../../components/Input.svelte";
     import Button from "../../components/Button.svelte";
-    import { dashboardStore } from "../../stores/dashboard.svelte.js";
-    import { prepareEvents, getVoiceCounts } from "../../services/dashboardService.svelte.js";
     import Spinner from "../../components/Spinner.svelte";
-    import Chip from "../../components/Chip.svelte";
-    import { viewport } from "../../stores/viewport.svelte.js";
+    import Calendar from "../../components/Calendar.svelte";
 
     /** @type {import("../../components/Modal.svelte").default} */
     let voiceDistributionSettingsModal = null;
@@ -25,7 +23,6 @@
 
     let maxMembers = $state("");
 
-    let events = $derived(prepareEvents());
     let activeMembers = $derived.by(() => {
         let count = 0;
         for (const m of dashboardStore.members) {
@@ -99,7 +96,7 @@
                             class="material-symbols-rounded text-icon-dt-4 text-gv-secondary-text ml-auto">calendar_today</span>
                     </div>
                     <p class="text-dt-3 text-black w-full text-start">
-                        <span>{dashboardStore.upcomingEvents.length}</span>
+                        <span>{dashboardStore.upcomingEvents}</span>
                         <span class="text-dt-4 text-gv-light-text"> / {dashboardStore.totalEvents}</span>
                     </p>
                 </Card>
@@ -116,38 +113,14 @@
             <!-- Big cards -->
             <div
                 class="w-full flex-1 mt-5 gap-5 flex max-[1300px]:flex-col max-[1300px]:h-[calc(100vh-100px)] h-full min-h-0 max-[1300px]:overflow-y-auto">
-                <!-- Upcoming Events & Birthdays -->
-                <div class="flex flex-col w-full gap-5">
-                    <Card padding="5" fillHeight={viewport.width >= 1300}>
-                        <p class="min-[1200px]:text-dt-3 text-dt-5 text-gv-dark-text w-full text-start flex flex-col mb-3">
-                            <span>Kommende Veranstaltungen</span>
+                <Card padding="5">
+                    <div class="w-full h-full flex flex-col items-center justify-start gap-5">
+                        <p class="text-dt-3 text-gv-dark-text w-full text-start flex flex-col">
+                            Kalender
                         </p>
-                        <div
-                            class="w-full flex-1 min-h-0 overflow-x-hidden overflow-y-auto max-h-[45dvh] flex flex-col items-center pr-2 gap-5">
-                            {#each events as event (event.id)}
-                                <ComingEvent title={event.title} time={event.time} location={event.location}
-                                             type={event.type} />
-                            {/each}
-                        </div>
-                    </Card>
-
-                    <Card padding="5" fillHeight={viewport.width >= 1300}>
-                        <p class="min-[1200px]:text-dt-3 text-dt-5 text-gv-dark-text w-full text-start flex flex-col mb-3">
-                            <span>Kommende Geburtstage</span>
-                        </p>
-                        <div
-                            class="w-full flex-1 min-h-0 overflow-x-hidden overflow-y-auto max-h-[45dvh] flex flex-col items-center pr-2 gap-5">
-                            {#each dashboardStore.upcomingBirthdays as birthday (birthday.id)}
-                                <div class="flex items-center w-full">
-                                    <p class="text-gv-dark-text text-dt-5">{birthday.name}</p>
-                                    <div class="ml-auto">
-                                        <Chip text={birthday.date} />
-                                    </div>
-                                </div>
-                            {/each}
-                        </div>
-                    </Card>
-                </div>
+                        <Calendar />
+                    </div>
+                </Card>
 
                 <!-- Voice distribution -->
                 <Card padding="5">
