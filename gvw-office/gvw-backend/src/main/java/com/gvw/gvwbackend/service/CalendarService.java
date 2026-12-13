@@ -16,11 +16,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-record EventDate(String date) {}
+record EventRecurrence(String monthlyKind, String dayOfMonth, String weekDay, String ordinal) {}
+
+record EventDate(String date, String mode, EventRecurrence recurrence) {}
 
 record MemberDates(String birthdate, String marriedSince, Boolean isMarried) {}
 
-record EventEntry(String title, String time) {}
+record EventEntry(
+    String title, String time, String date, String mode, EventRecurrence recurrence) {}
 
 record MemberEntry(
     String name, String surname, String birthdate, String marriedSince, boolean isMarried) {}
@@ -52,26 +55,47 @@ public class CalendarService {
             .atStartOfDay(ZoneOffset.UTC)
             .format(DateTimeFormatter.ISO_INSTANT);
 
-    // TODO: Ask if recurrence should be respected here
     Map<String, Object> eventQuery =
         Map.of(
             "selector",
-            Map.of("date", Map.of("$gte", startDate, "$lt", endDate)),
-            "fields",
-            List.of("date"));
+                Map.of(
+                    "$or",
+                    List.of(
+                        Map.of("mode", "single", "date", Map.of("$gte", startDate, "$lt", endDate)),
+                        Map.of(
+                            "mode", "weekly",
+                            "status", Map.of("$ne", "finished"),
+                            "date", Map.of("$lt", endDate)),
+                        Map.of(
+                            "mode", "monthly",
+                            "status", Map.of("$ne", "finished"),
+                            "date", Map.of("$lt", endDate)))),
+            "fields", List.of("date", "mode", "recurrence"));
+
     List<EventDate> eventDates = dbService.findByQuery("events", eventQuery, EventDate.class);
 
+    List<String> eventDatesForMonth = new ArrayList<>();
+
+    for (int day = 1; day <= yearMonth.lengthOfMonth(); day++) {
+      LocalDate targetDate = yearMonth.atDay(day);
+
+      if (eventDates.stream().anyMatch(event -> occursOn(event, targetDate))) {
+        eventDatesForMonth.add(targetDate.toString());
+      }
+    }
+
     String regex = String.format("^[0-9]{4}-%02d-", month + 1);
+
     Map<String, Object> memberQuery =
         Map.of(
             "selector",
-            Map.of(
-                "$or",
-                List.of(
-                    Map.of("birthdate", Map.of("$regex", regex)),
-                    Map.of("isMarried", true, "marriedSince", Map.of("$regex", regex)))),
-            "fields",
-            List.of("birthdate", "marriedSince", "isMarried"));
+                Map.of(
+                    "$or",
+                    List.of(
+                        Map.of("birthdate", Map.of("$regex", regex)),
+                        Map.of("isMarried", true, "marriedSince", Map.of("$regex", regex)))),
+            "fields", List.of("birthdate", "marriedSince", "isMarried"));
+
     List<MemberDates> members = dbService.findByQuery("members", memberQuery, MemberDates.class);
 
     List<String> memberDates =
@@ -86,10 +110,7 @@ public class CalendarService {
             .filter(Objects::nonNull)
             .toList();
 
-    return Stream.concat(eventDates.stream().map(EventDate::date), memberDates.stream())
-        .map(date -> Instant.parse(date).atZone(ZoneOffset.UTC).toLocalDate().toString())
-        .distinct()
-        .toList();
+    return Stream.concat(eventDatesForMonth.stream(), memberDates.stream()).distinct().toList();
   }
 
   public List<CalendarEntry> getEntriesForDay(int year, int month, int day) {
@@ -104,40 +125,50 @@ public class CalendarService {
         DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
 
     String startDate = date.atStartOfDay(ZoneOffset.UTC).format(formatter);
-
     String endDate = date.plusDays(1).atStartOfDay(ZoneOffset.UTC).format(formatter);
 
     Map<String, Object> eventQuery =
         Map.of(
             "selector",
-            Map.of("date", Map.of("$gte", startDate, "$lt", endDate)),
-            "fields",
-            List.of("title", "time"));
+                Map.of(
+                    "$or",
+                    List.of(
+                        Map.of("mode", "single", "date", Map.of("$gte", startDate, "$lt", endDate)),
+                        Map.of(
+                            "mode", "weekly",
+                            "status", Map.of("$ne", "finished"),
+                            "date", Map.of("$lt", endDate)),
+                        Map.of(
+                            "mode", "monthly",
+                            "status", Map.of("$ne", "finished"),
+                            "date", Map.of("$lt", endDate)))),
+            "fields", List.of("title", "time", "date", "mode", "recurrence"));
 
     List<EventEntry> eventEntries = dbService.findByQuery("events", eventQuery, EventEntry.class);
 
     String regex = String.format("^[0-9]{4}-%02d-%02d", month + 1, day);
+
     Map<String, Object> memberQuery =
         Map.of(
             "selector",
-            Map.of(
-                "$or",
-                List.of(
-                    Map.of("birthdate", Map.of("$regex", regex)),
-                    Map.of("isMarried", true, "marriedSince", Map.of("$regex", regex)))),
-            "fields",
-            List.of("name", "surname", "birthdate", "marriedSince", "isMarried"));
+                Map.of(
+                    "$or",
+                    List.of(
+                        Map.of("birthdate", Map.of("$regex", regex)),
+                        Map.of("isMarried", true, "marriedSince", Map.of("$regex", regex)))),
+            "fields", List.of("name", "surname", "birthdate", "marriedSince", "isMarried"));
 
     List<MemberEntry> memberEntries =
         dbService.findByQuery("members", memberQuery, MemberEntry.class);
 
     List<CalendarEntry> calendarEntries = new ArrayList<>();
 
-    eventEntries.forEach(
-        event -> {
-          calendarEntries.add(
-              new CalendarEntry(event.title(), LocalTime.parse(event.time()), false));
-        });
+    eventEntries.stream()
+        .filter(event -> occursOn(event, date))
+        .forEach(
+            event ->
+                calendarEntries.add(
+                    new CalendarEntry(event.title(), LocalTime.parse(event.time()), false)));
 
     memberEntries.forEach(
         member -> {
@@ -146,7 +177,8 @@ public class CalendarService {
           if (member.birthdate() != null
               && Pattern.compile(regex).matcher(member.birthdate()).find()) {
             int birthday =
-                    year - Instant.parse(member.birthdate()).atZone(ZoneOffset.UTC).getYear();
+                year - Instant.parse(member.birthdate()).atZone(ZoneOffset.UTC).getYear();
+
             calendarEntries.add(new CalendarEntry(birthday + ". Geburtstag: " + name, null, true));
           }
 
@@ -155,12 +187,62 @@ public class CalendarService {
               && Pattern.compile(regex).matcher(member.marriedSince()).find()) {
             int anniversary =
                 year - Instant.parse(member.marriedSince()).atZone(ZoneOffset.UTC).getYear();
+
             calendarEntries.add(
                 new CalendarEntry(anniversary + ". Hochzeitstag: " + name, null, true));
           }
         });
 
     return calendarEntries;
+  }
+
+  private boolean occursOn(EventDate event, LocalDate targetDate) {
+    return occursOn(event.date(), event.mode(), event.recurrence(), targetDate);
+  }
+
+  private boolean occursOn(EventEntry event, LocalDate targetDate) {
+    return occursOn(event.date(), event.mode(), event.recurrence(), targetDate);
+  }
+
+  private boolean occursOn(
+      String eventDate, String mode, EventRecurrence recurrence, LocalDate targetDate) {
+    LocalDate startDate = Instant.parse(eventDate).atZone(ZoneOffset.UTC).toLocalDate();
+
+    if (targetDate.isBefore(startDate)) {
+      return false;
+    }
+
+    return switch (mode) {
+      case "single" -> targetDate.equals(startDate);
+
+      case "weekly" -> targetDate.getDayOfWeek() == startDate.getDayOfWeek();
+
+      case "monthly" -> {
+        if (recurrence == null) {
+          yield false;
+        }
+
+        if ("date".equals(recurrence.monthlyKind())) {
+          int dayOfMonth = Integer.parseInt(recurrence.dayOfMonth());
+
+          yield targetDate.getDayOfMonth() == Math.min(dayOfMonth, targetDate.lengthOfMonth());
+        }
+
+        if ("weekday".equals(recurrence.monthlyKind())) {
+          DayOfWeek weekDay = DayOfWeek.of(Integer.parseInt(recurrence.weekDay()));
+
+          int ordinal = Integer.parseInt(recurrence.ordinal());
+
+          int targetOrdinal = (targetDate.getDayOfMonth() - 1) / 7 + 1;
+
+          yield targetDate.getDayOfWeek() == weekDay && targetOrdinal == ordinal;
+        }
+
+        yield false;
+      }
+
+      default -> false;
+    };
   }
 
   private String replaceYear(String date, int year) {

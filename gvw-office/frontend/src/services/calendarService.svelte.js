@@ -13,7 +13,7 @@ let currentGetEntriesRequest = null;
 export async function getDaysWithEventsForMonth(year, month) {
     // Note: if this gets a request queue make sure that the backend for this is optimized accordingly
     //       as the backend currently goes through all required databases on every request.
-    if (isFetching.getDaysWithEvents || !year || !month || year < 0 || month < 0) return { success: false, data: [] };
+    if (isFetching.getDaysWithEvents || year == null || month == null || year < 0 || month < 0) return { success: false, data: [] };
 
     isFetching.getDaysWithEvents = true;
 

@@ -25,7 +25,7 @@
 
     // Fetch data for current month
     $effect(() => {
-        if (!usedMonth) return;
+        if (usedMonth == null) return;
 
         (async () => {
             const response = await getDaysWithEventsForMonth(usedYear, usedMonth);

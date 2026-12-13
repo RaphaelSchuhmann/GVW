@@ -10,7 +10,7 @@
         getWeekDayFromDateStringMondayFirst, getDayOfMonthFromDate
     } from "../services/eventsService.svelte";
     import { fetchAndSetRaw } from "../services/filterService.svelte";
-    import { formatISODateString } from "../services/dateTimeUtils.js";
+    import { formatISODateString, ISOToGermanDateLocal } from "../services/dateTimeUtils.js";
     import Spinner from "./Spinner.svelte";
     import Button from "./Button.svelte";
     import Checkbox from "./Checkbox.svelte";
@@ -82,7 +82,8 @@
 
         if (eventInput.mode === "monthly") {
             if (eventInput.recurrence.monthlyKind === "date") {
-                eventInput.recurrence.dayOfMonth = Number(eventInput.date.split(".")[0]);
+                const germanDate = ISOToGermanDateLocal(eventInput.date);
+                eventInput.recurrence.dayOfMonth = germanDate.split(".").map(Number)[0];
                 delete eventInput.recurrence.weekDay;
                 delete eventInput.recurrence.ordinal;
             } else {
@@ -120,18 +121,6 @@
 
     function hide() {
         if (modalRef) modalRef.hideModal();
-    }
-
-    function setMonthlyKindToWeekday() {
-        eventInput.recurrence.monthlyKind = "weekday";
-        eventInput.recurrence.weekDay = weekDay;
-        eventInput.recurrence.ordinal = ordinal;
-    }
-
-    function setMonthlyKindToDate() {
-        eventInput.recurrence.monthlyKind = "date";
-        const [day] = eventInput.date.split(".").map(Number);
-        eventInput.recurrence.dayOfMonth = day;
     }
 
     function changeMode(val) { eventInput.mode = modeMap[val] }
@@ -185,13 +174,11 @@
             <Checkbox
                 title="Am gleichen Datum"
                 isChecked={eventInput.recurrence.monthlyKind === "date"}
-                onChange={setMonthlyKindToDate}
             />
 
             <Checkbox
                 title="Am gleichen Wochentag"
                 isChecked={eventInput.recurrence.monthlyKind === "weekday"}
-                onChange={setMonthlyKindToWeekday}
             />
         </div>
 
