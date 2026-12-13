@@ -4,8 +4,6 @@ import {handleGlobalApiError} from "../api/globalErrorHandler.svelte.js";
 import {addToast} from "../stores/toasts.svelte.js";
 import {viewport} from "../stores/viewport.svelte.js";
 import {dashboardStore} from "../stores/dashboard.svelte.js";
-import {formatISODateString} from "./dateTimeUtils.js";
-import {getEventOccurrenceByEvent} from "./eventsService.svelte.js";
 import {user} from "../stores/user.svelte.js";
 import {adminDashboardStore} from "../stores/adminDashboard.svelte.js";
 

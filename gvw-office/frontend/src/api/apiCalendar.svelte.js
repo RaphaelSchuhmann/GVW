@@ -58,6 +58,8 @@ export async function apiGetCalendarEntriesForDay(year, month, day, signal) {
         const body = await parseBodySafe(resp);
         return { resp, body };
     } catch (err) {
+        // Note: Any exception thrown here during a read should not be escalated further
+        //       As it is essentially a failed request.
         return { resp: null, body: null };
     }
 }
