@@ -253,7 +253,7 @@
             <div class="flex flex-col w-full flex-1 min-h-0 overflow-y-auto items-start justify-start gap-2">
                 {#if loadingEntries}
                     <div class="flex w-full flex-1 items-center justify-center">
-                        <Spinner simple={true} width="1/4" />
+                        <Spinner simple={true} width="1/12" />
                     </div>
                 {:else if eventsForSelectedDay.length > 0}
                     {#each eventsForSelectedDay as event, i (event.id)}
