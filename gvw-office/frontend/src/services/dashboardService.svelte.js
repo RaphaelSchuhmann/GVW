@@ -69,36 +69,6 @@ export async function loadDashboardData() {
 }
 
 /**
- * Transforms upcoming events into a simplified structure
- * suitable for UI display.
- *
- * Responsibilities:
- * - Maps raw `dashboardStore.upcomingEvents` into a UI-friendly format
- * - Combines date and time into a single `time` string
- *
- * @function prepareEvents
- * @returns {Array<Object>} List of formatted event objects
- * @returns {string} returns[].title - Event title
- * @returns {string} returns[].time - Combined date and time string
- * @returns {string} returns[].location - Event location
- * @returns {string} returns[].type - Event type
- */
-export function prepareEvents() {
-    return dashboardStore.upcomingEvents.map(event => {
-        const date = event?.date ? formatISODateString(event?.date) : "Unbekannt";
-        const time = event?.time || "";
-
-        return {
-            id: event?.id,
-            title: event?.title || "Unbekannt",
-            time: time ? `${getEventOccurrenceByEvent(event)} - ${time} Uhr` : date,
-            location: event?.location || "Unbekannt",
-            type: event?.type || "other"
-        };
-    });
-}
-
-/**
  *
  * @returns {Object} Voice distribution counts
  * @returns {number} returns.tenor1 - Number of tenor1 members

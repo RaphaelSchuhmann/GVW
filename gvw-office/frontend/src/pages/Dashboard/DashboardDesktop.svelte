@@ -2,21 +2,18 @@
     import { user } from "../../stores/user.svelte";
     import { appSettings } from "../../stores/appSettings.svelte.js";
     import { tryUpdateMaxMembers } from "../../services/appSettingsService.svelte";
+    import { dashboardStore } from "../../stores/dashboard.svelte.js";
+    import { getVoiceCounts } from "../../services/dashboardService.svelte.js";
 
     import ToastStack from "../../components/ToastStack.svelte";
     import DesktopSidebar from "../../components/DesktopSidebar.svelte";
     import PageHeader from "../../components/PageHeader.svelte";
     import Card from "../../components/Card.svelte";
-    import ComingEvent from "../../components/ComingEvent.svelte";
     import VoiceDistribution from "../../components/VoiceDistribution.svelte";
     import Modal from "../../components/Modal.svelte";
     import Input from "../../components/Input.svelte";
     import Button from "../../components/Button.svelte";
-    import { dashboardStore } from "../../stores/dashboard.svelte.js";
-    import { prepareEvents, getVoiceCounts } from "../../services/dashboardService.svelte.js";
     import Spinner from "../../components/Spinner.svelte";
-    import Chip from "../../components/Chip.svelte";
-    import { viewport } from "../../stores/viewport.svelte.js";
     import Calendar from "../../components/Calendar.svelte";
 
     /** @type {import("../../components/Modal.svelte").default} */
@@ -26,7 +23,6 @@
 
     let maxMembers = $state("");
 
-    let events = $derived(prepareEvents());
     let activeMembers = $derived.by(() => {
         let count = 0;
         for (const m of dashboardStore.members) {

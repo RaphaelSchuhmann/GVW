@@ -59,7 +59,7 @@ public class DashboardService {
     return new DashboardResponseDTO(
         responseMemberData,
         events.size(),
-        events.stream().filter(event->"upcoming".equals(event.getStatus())).count(),
+        events.stream().filter(event -> "upcoming".equals(event.getStatus())).count(),
         scores.size());
   }
 

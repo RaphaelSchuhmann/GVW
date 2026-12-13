@@ -9,7 +9,7 @@
         isToday
     } from "../services/dateTimeUtils.js";
     import EmptyState from "./EmptyState.svelte";
-    import { getDaysWithEventsForMonth } from "../services/calendarService.svelte.js";
+    import { getDaysWithEventsForMonth, getEntriesForDay } from "../services/calendarService.svelte.js";
 
     let daysWithEvents = $state([]);
     let eventsForSelectedDay = $state([]);
@@ -77,16 +77,20 @@
             current.year === usedYear;
     }
 
-    function toggleSelectDay(event) {
+    async function toggleSelectDay(event) {
         const day = Number(event.currentTarget.dataset.day);
         const dateStr = `${String(day).padStart(2, "0")}.${String(usedMonth + 1).padStart(2, "0")}.${usedYear}`;
 
         if (selectedDay === day && selected === dateStr) {
             selectedDay = todayDay;
             selected = "";
+
+            eventsForSelectedDay = [];
         } else {
             selectedDay = day;
             selected = dateStr;
+
+            eventsForSelectedDay = await getEntriesForDay(usedYear, usedMonth, day);
         }
     }
 
@@ -117,11 +121,19 @@
         const dateStr = `${String(usedYear)}-${String(usedMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
         return daysWithEvents.includes(dateStr);
     }
+
+    function formatEventTime(event) {
+        if (event.allDay) {
+            return "Ganztägig";
+        }
+
+        return `${event.time} Uhr`;
+    }
 </script>
 
-<div class="flex flex-col w-full h-full items-center justify-start gap-4">
+<div class="flex flex-col w-full h-full min-h-0 items-center justify-start gap-4">
     <!-- Calendar -->
-    <div class="flex flex-col w-full items-center justify-end gap-2">
+    <div class="flex flex-col w-full shrink-0 items-center justify-end gap-2">
         <!-- Calendar Controls -->
         <div class="flex items-center w-full">
             <p class="text-dt-5 text-gv-dark-text">{`${monthNumberToDisplayMap[usedMonth]} ${usedYear}`}</p>
@@ -188,21 +200,21 @@
         </table>
     </div>
 
-    <div class="w-full h-0.5 bg-gv-input-bg"></div>
+    <div class="w-full h-0.5 shrink-0 bg-gv-input-bg"></div>
 
     <!-- Day Details -->
-    <div class="flex flex-col w-full items-start justify-end gap-2">
+    <div class="flex flex-col w-full flex-1 min-h-0 max-h-60 items-start justify-start gap-2 overflow-hidden">
         {#if selected}
             <p class="text-gv-dark-text font-medium text-dt-5">Veranstaltungen am {selected}</p>
 
-            <div class="flex flex-col w-full h-full overflow-y-auto items-start justify-start gap-2">
+            <div class="flex flex-col w-full flex-1 min-h-0 overflow-y-auto items-start justify-start gap-2">
                 {#if eventsForSelectedDay.length > 0}
                     {#each eventsForSelectedDay as event, i (event.id)}
                         <div class="flex justify-start gap-2 w-full">
-                            <span class="h-full rounded-full w-1.5 bg-gv-primary-hover"></span>
+                            <span class="self-stretch rounded-full w-1.5 bg-gv-primary-hover"></span>
                             <div class="flex flex-col items-start justify-start gap-1">
                                 <p class="text-gv-dark-text text-dt-6">{event.title}</p>
-                                <p class="text-gv-dark-text text-dt-6">{event.time}</p>
+                                <p class="text-gv-dark-text text-dt-6">{formatEventTime(event)}</p>
                             </div>
                         </div>
                     {/each}
