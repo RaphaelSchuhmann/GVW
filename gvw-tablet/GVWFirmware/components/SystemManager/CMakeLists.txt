@@ -1,6 +1,6 @@
 # SystemManager
 
-add_library(SystemManager INTERFACE
+add_library(SystemManager STATIC
         inc/SystemManager.h
         src/SystemManager.cpp
 )
