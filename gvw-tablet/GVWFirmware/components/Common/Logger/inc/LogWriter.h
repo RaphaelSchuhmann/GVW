@@ -23,27 +23,32 @@ public:
 private:
     void run();
 
-    void writeLog(Log& log);
+    void writeLog(const Log& log);
 
     void initialize();
 
     void dispose();
 
-    static void internalWriteKernel(std::string& log, std::string kernelPriority);
+    static void internalWriteKernel(const std::string& log, const std::string& kernelPriority);
 
-    static void internalWriteStdErr(std::string& log);
+    static void internalWriteStdErr(const std::string& log);
 
-    void internalWriteFile(std::string& log);
+    void internalWriteFile(const std::string& log);
 
-    bool openLogFile();
+    void openLogFile();
 
 private:
+    // TODO: Imo this should come from the config
+    const std::string cLogFilePath{ "/var/log/gvw-firmware.log" };
+
     std::ofstream mLogFile;
 
     std::deque<Log>& mLogQueue;
     std::mutex& mQueueMutex;
     std::condition_variable& mQueueCondition;
+
     LogTarget mLogTarget;
+    std::mutex mLogTargetMutex;
 
     bool& mOverflowDetected;
     bool& mStopping;

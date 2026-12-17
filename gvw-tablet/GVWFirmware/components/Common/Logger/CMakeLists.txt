@@ -14,3 +14,7 @@ target_include_directories(Logger
         PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
+
+target_link_libraries(Logger PUBLIC
+    GVWException
+)
