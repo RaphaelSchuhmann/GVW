@@ -16,5 +16,6 @@ target_include_directories(Logger
 )
 
 target_link_libraries(Logger PUBLIC
-    GVWException
+        GVWException
+        UUID
 )
