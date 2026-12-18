@@ -11,6 +11,7 @@ import com.gvw.gvwbackend.model.Member;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -175,7 +176,7 @@ public class UserService {
     AddUserRequestDTO request =
         new AddUserRequestDTO(
             originalRequest.name() + " " + originalRequest.surname(),
-            originalRequest.email(),
+            originalRequest.email().toLowerCase(Locale.ROOT),
             originalRequest.phone(),
             originalRequest.address(),
             originalRequest.role());
@@ -320,6 +321,8 @@ public class UserService {
    * @throws BadRequestException if the user cannot be updated
    */
   public String updateUser(UpdateUserAdminRequestDTO request) {
+    request = request.withNormalizedEmail();
+
     User user = getUserByID(request.id(), ErrorAction.UPDATE);
 
     if (!isOrphan(user.getMemberId())) {
