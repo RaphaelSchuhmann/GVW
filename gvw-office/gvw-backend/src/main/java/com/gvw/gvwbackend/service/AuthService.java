@@ -77,7 +77,11 @@ public class AuthService {
    */
   public LoginResponseDTO login(LoginRequestDTO requestDTO) {
     Map<String, Object> query =
-        Map.of("selector", Map.of("email", requestDTO.email(), "userActive", true), "limit", 1);
+        Map.of(
+            "selector",
+            Map.of("email", requestDTO.email().toLowerCase(Locale.ROOT), "userActive", true),
+            "limit",
+            1);
     List<User> users = dbService.findByQuery("users", query, User.class);
 
     if (users.isEmpty())
@@ -141,7 +145,9 @@ public class AuthService {
    * @return updated CouchDB document revision
    */
   public String changePassword(ChangePwRequestDTO requestDTO) {
-    Map<String, Object> query = Map.of("selector", Map.of("email", requestDTO.email()), "limit", 1);
+    Map<String, Object> query =
+        Map.of(
+            "selector", Map.of("email", requestDTO.email().toLowerCase(Locale.ROOT)), "limit", 1);
     List<User> users = dbService.findByQuery("users", query, User.class);
 
     if (users.isEmpty())

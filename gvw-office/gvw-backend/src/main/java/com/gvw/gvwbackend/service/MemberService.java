@@ -9,6 +9,7 @@ import com.gvw.gvwbackend.model.Member;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import org.slf4j.Logger;
@@ -122,7 +123,9 @@ public class MemberService {
    * @throws NotFoundException if the created member cannot be retrieved
    */
   public void addMember(AddMemberRequestDTO request) {
-    if (emailExists(request.email())) {
+    String email = request.email().toLowerCase(Locale.ROOT);
+
+    if (emailExists(email)) {
       throw new ConflictException(
           String.valueOf(ErrorDomain.MEMBER.createCode(ErrorAction.CREATE, 409)));
     }
@@ -139,7 +142,7 @@ public class MemberService {
     try {
       dbService.insert("members", member);
 
-      Map<String, Object> query = Map.of("selector", Map.of("email", request.email()), "limit", 1);
+      Map<String, Object> query = Map.of("selector", Map.of("email", email), "limit", 1);
       List<Member> members = dbService.findByQuery("members", query, Member.class);
 
       if (members.isEmpty()) {
@@ -158,8 +161,7 @@ public class MemberService {
 
       // Rollback
       try {
-        Map<String, Object> rollbackQuery =
-            Map.of("selector", Map.of("email", request.email()), "limit", 1);
+        Map<String, Object> rollbackQuery = Map.of("selector", Map.of("email", email), "limit", 1);
         List<Member> toDeleteList = dbService.findByQuery("members", rollbackQuery, Member.class);
 
         if (!toDeleteList.isEmpty()) {
@@ -247,6 +249,8 @@ public class MemberService {
     boolean statusChanged = !Objects.equals(member.getStatus(), request.status());
 
     Member originalMember = member.toBuilder().build();
+
+    request = request.withNormalizedEmail();
 
     memberMapper.updateMemberFromDto(request, member);
     memberMapper.updateUserFromDto(request, user);
@@ -358,7 +362,7 @@ public class MemberService {
     Member member = new Member();
     member.setName(request.name());
     member.setSurname(request.surname());
-    member.setEmail(request.email());
+    member.setEmail(request.email().toLowerCase(Locale.ROOT));
     member.setPhone(request.phone());
     member.setAddress(request.address());
     member.setVoice(request.voice());
