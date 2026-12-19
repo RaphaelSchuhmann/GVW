@@ -1,5 +1,6 @@
 #ifndef GVWFIRMWARE_LOG_H
 #define GVWFIRMWARE_LOG_H
+
 #include <chrono>
 #include <string>
 

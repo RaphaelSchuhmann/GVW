@@ -1,5 +1,6 @@
 #ifndef GVWFIRMWARE_LOGLEVEL_H
 #define GVWFIRMWARE_LOGLEVEL_H
+
 #include <string>
 
 enum class LogLevel {

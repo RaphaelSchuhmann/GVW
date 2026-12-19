@@ -1,26 +1,27 @@
 #include <chrono>
-#include <iostream>
+#include <cstring>
 #include <fcntl.h>
+#include <filesystem>
+#include <iostream>
 #include <unistd.h>
 
-#include "../inc/LogWriter.h"
-
-#include <cstring>
-
-#include "../../GVWException/inc/OpenFileException.h"
+#include "LogWriter.h"
+#include "FileSystemWrapper.h"
+#include "OpenFileException.h"
+#include "UUID.h"
 
 LogWriter::LogWriter(std::deque<Log>& queue,
                      std::mutex& mutex,
                      std::condition_variable& condition,
                      bool& overflowDetected,
-                     bool& stopping,
+                     bool& mStopping,
                      const LogTarget logTarget)
     : mLogQueue(queue),
       mQueueMutex(mutex),
       mQueueCondition(condition),
       mLogTarget(logTarget),
       mOverflowDetected(overflowDetected),
-      mStopping(stopping) {
+      mStopping(mStopping) {
     initialize();
 }
 
@@ -43,7 +44,7 @@ void LogWriter::initialize() {
 
 void LogWriter::dispose() {
     {
-        std::lock_guard lock{mQueueMutex};
+        std::lock_guard lock{ mQueueMutex };
         mStopping = true;
     }
 
@@ -57,14 +58,21 @@ void LogWriter::dispose() {
 }
 
 void LogWriter::openLogFile() {
-    mLogFile.open(cLogFilePath, std::ios::app);
+    auto now = std::chrono::system_clock::now();
+    const std::string logFileName{ std::format("{:%Y-%m-%d %H:%M:%S}_{}.log", now, gvw::generateUuidV4()) };
+
+    const std::string logPath{ (std::filesystem::path(cLogDirectory) / logFileName).string() };
+
+    FileSystemWrapper::createFile(logPath);
+
+    mLogFile.open(logPath, std::ios::app);
     if (!mLogFile.is_open() || !mLogFile) {
-        throw OpenFileException("Failed to open log file at path: " + cLogFilePath);
+        throw OpenFileException("Failed to open log file at path: " + logPath);
     }
 }
 
 void LogWriter::setTarget(const LogTarget target) {
-    std::lock_guard lock{mLogTargetMutex};
+    std::lock_guard lock{ mLogTargetMutex };
 
     try {
         switch (target) {
@@ -105,9 +113,9 @@ void LogWriter::run() {
 
 void LogWriter::writeLog(const Log& log) {
     const std::string logMessage = std::format("[{}] {:%Y-%m-%d %H:%M:%S} {}\n",
-                                         logLevelToString(log.level),
-                                         log.timestamp,
-                                         log.message);
+                                               logLevelToString(log.level),
+                                               log.timestamp,
+                                               log.message);
 
     std::lock_guard lock{ mLogTargetMutex };
 

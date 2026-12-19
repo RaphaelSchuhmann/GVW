@@ -1,10 +1,11 @@
 #ifndef GVWFIRMWARE_LOGGER_H
 #define GVWFIRMWARE_LOGGER_H
+
 #include <condition_variable>
 #include <string>
 
-#include "LogWriter.h"
 #include "Log.h"
+#include "LogWriter.h"
 
 class Logger {
 public:
@@ -12,7 +13,7 @@ public:
 
     ~Logger();
 
-    void log(LogLevel level, const std::string &message);
+    void log(LogLevel level, const std::string& message);
 
 private:
     static constexpr size_t MAX_QUEUE_SIZE = 200;

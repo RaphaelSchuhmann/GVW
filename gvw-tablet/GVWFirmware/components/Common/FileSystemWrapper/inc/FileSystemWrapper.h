@@ -1,8 +1,16 @@
 #ifndef GVWFIRMWARE_FILESYSTEMWRAPPER_H
 #define GVWFIRMWARE_FILESYSTEMWRAPPER_H
+
 #include <optional>
 #include <string>
 
+struct DirectoryCloser {
+    void operator()(DIR* dir) const noexcept {
+        if (dir) {
+            ::closedir(dir);
+        }
+    }
+};
 
 class FileSystemWrapper {
 public:

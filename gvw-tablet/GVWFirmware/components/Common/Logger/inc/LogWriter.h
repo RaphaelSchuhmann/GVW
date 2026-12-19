@@ -1,5 +1,6 @@
 #ifndef GVWFIRMWARE_LOGWRITER_H
 #define GVWFIRMWARE_LOGWRITER_H
+
 #include <condition_variable>
 #include <deque>
 #include <fstream>
@@ -22,24 +23,19 @@ public:
 
 private:
     void run();
-
     void writeLog(const Log& log);
 
     void initialize();
-
     void dispose();
 
     static void internalWriteKernel(const std::string& log, const std::string& kernelPriority);
-
     static void internalWriteStdErr(const std::string& log);
-
     void internalWriteFile(const std::string& log);
-
     void openLogFile();
 
 private:
-    // TODO: Imo this should come from the config
-    const std::string cLogFilePath{ "/var/log/gvw-firmware.log" };
+    // TODO: Imo this should come from the config -> will be implemented later when config manager exists
+    const std::string cLogDirectory{ "/var/log/" };
 
     std::ofstream mLogFile;
 

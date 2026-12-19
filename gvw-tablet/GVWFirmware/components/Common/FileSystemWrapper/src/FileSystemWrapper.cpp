@@ -1,14 +1,12 @@
-#include "../inc/FileSystemWrapper.h"
-
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <sys/types.h>
-#include <unistd.h>
 #include <cerrno>
 #include <cstring>
 #include <dirent.h>
+#include <fcntl.h>
 #include <memory>
+#include <unistd.h>
+#include <sys/stat.h>
 
+#include "FileSystemWrapper.h"
 #include "FileSystemWrapperException.h"
 
 bool FileSystemWrapper::pathExists(const std::string& path) {
@@ -29,7 +27,7 @@ bool FileSystemWrapper::containsInvalidPathComponents(const std::string& path) {
         const std::size_t nextSlash = path.find('/', pos);
         const std::size_t end = nextSlash == std::string::npos ? path.size() : nextSlash;
 
-        if (const std::string_view component{path.data() + pos, end - pos}; component == "." || component == "..") {
+        if (const std::string_view component{ path.data() + pos, end - pos }; component == "." || component == "..") {
             return true;
         }
 
@@ -62,7 +60,7 @@ std::optional<std::string> FileSystemWrapper::getDirectoryFromFilePath(const std
 }
 
 void FileSystemWrapper::createFile(const std::string& filePath, const mode_t mode) {
-    const auto parentDirectory{getDirectoryFromFilePath(filePath)};
+    const auto parentDirectory{ getDirectoryFromFilePath(filePath) };
 
     if (!parentDirectory.has_value()) {
         throw FileSystemWrapperException("Failed to create file: invalid file path " + filePath);
@@ -172,9 +170,9 @@ void FileSystemWrapper::removeDirectoryRecursive(const std::string& path) {
         throw FileSystemWrapperException("Failed to remove directory recursively: invalid path " + path);
     }
 
-    using DirectoryHandle = std::unique_ptr<DIR, decltype(&closedir)>;
+    using DirectoryHandle = std::unique_ptr<DIR, DirectoryCloser>;
 
-    const DirectoryHandle dir{opendir(path.c_str()), &closedir};
+    const DirectoryHandle dir{ opendir(path.c_str()) };
 
     if (!dir) {
         const int err = errno;

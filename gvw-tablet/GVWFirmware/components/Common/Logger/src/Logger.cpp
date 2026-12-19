@@ -1,6 +1,6 @@
 #include <algorithm>
 
-#include "../inc/Logger.h"
+#include "Logger.h"
 
 Logger::Logger(const LogTarget logTarget)
     : mLogWriter(mLogQueue, mQueueMutex, mQueueCondition, mOverflowDetected, mStopping, logTarget) {
@@ -8,7 +8,7 @@ Logger::Logger(const LogTarget logTarget)
 
 Logger::~Logger() {
     {
-        std::lock_guard lock{mQueueMutex};
+        std::lock_guard lock{ mQueueMutex };
         mStopping = true;
     }
 
@@ -25,9 +25,9 @@ void Logger::log(const LogLevel level, const std::string& message) {
         std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now())
     };
 
-    Log log{.level = level, .message = message, .timestamp = now};
+    Log log{ .level = level, .message = message, .timestamp = now };
 
-    std::lock_guard lock{mQueueMutex};
+    std::lock_guard lock{ mQueueMutex };
 
     if (mLogQueue.size() >= MAX_QUEUE_SIZE) {
         mOverflowDetected = true;
