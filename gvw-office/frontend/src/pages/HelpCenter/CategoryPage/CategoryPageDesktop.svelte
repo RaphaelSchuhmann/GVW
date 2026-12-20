@@ -6,7 +6,7 @@
     import Button from "../../../components/Button.svelte";
     import AddArticleModal from "../../../components/HelpCenter/AddArticleModal.svelte";
     import Chip from "../../../components/Chip.svelte";
-    import ConfirmDeleteModal from "../../../components/ConfirmDeleteModal.svelte";
+    import ConfirmDeleteModal from "../../../components/Modals/ConfirmDeleteModal.svelte";
     import { getArticle, getArticles } from "../../../services/helpCenterService.svelte.js";
     import { addToast } from "../../../stores/toasts.svelte.js";
     import { justifyMap, marginMap, paddingMap, roundedMap } from "../../../lib/dynamicStyles.js";
@@ -22,7 +22,7 @@
     /**
      * Reference to the confirm delete modal.
      * Used to programmatically open the confirm deletion dialog.
-     * @type {import("../../../components/ConfirmDeleteModal.svelte").default}
+     * @type {import("../../../components/Modals/ConfirmDeleteModal.svelte").default}
      */
     let confirmDeleteCategoryModal = null;
 

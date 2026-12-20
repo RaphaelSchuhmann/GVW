@@ -16,9 +16,10 @@
     import SearchBar from "../../components/SearchBar.svelte";
     import Chip from "../../components/Chip.svelte";
     import ContextMenu from "../../components/ContextMenu.svelte";
-    import ConfirmDeleteModal from "../../components/ConfirmDeleteModal.svelte";
-    import AddMemberModal from "../../components/AddMemberModal.svelte";
+    import ConfirmDeleteModal from "../../components/Modals/ConfirmDeleteModal.svelte";
+    import AddMemberModal from "../../components/Modals/AddMemberModal.svelte";
     import Table from "../../components/Table.svelte";
+    import MemberDatesModal from "../../components/Modals/MemberDatesModal.svelte";
 
     // ==================
     // MODAL REFERENCES
@@ -26,16 +27,23 @@
     /**
      * Reference to the "Add Member" modal.
      * Controls visibility and lifecycle of the member creation dialog.
-     * @type {import("../../components/AddMemberModal.svelte").default}
+     * @type {import("../../components/Modals/AddMemberModal.svelte").default}
      */
     let addMemberModal = null;
 
     /**
      * Reference to the delete confirmation modal.
      * Used to initiate and confirm member deletion flow.
-     * @type {import("../../components/ConfirmDeleteModal.svelte").default}
+     * @type {import("../../components/Modals/ConfirmDeleteModal.svelte").default}
      */
     let confirmDeleteMemberModal = null;
+
+    /**
+     * Reference to the "Member Dates" modal.
+     * Controls visibility and lifecycle of the member dates dialog.
+     * @type {import("../../components/Modals/MemberDatesModal.svelte").default}
+     */
+    let memberDatesModal = null;
 
     // -------------------
     // DELETE MEMBER STATE
@@ -103,12 +111,6 @@
         await fetchAndSetRaw();
     }
 
-    function showAddMemberModal() {
-        if (addMemberModal) {
-            addMemberModal.show();
-        }
-    }
-
     function handleMenuOpenFromBtn(e) {
         const memberId = e.currentTarget.dataset.id;
         menu.openFromButton(e, memberId);
@@ -120,6 +122,18 @@
     }
 
     function closeMenu() { menu.data.open = false; }
+
+    function showAddMemberModal() {
+        if (addMemberModal) {
+            addMemberModal.show();
+        }
+    }
+
+    function showMemberDetailsModal() {
+        if (memberDatesModal) {
+            memberDatesModal.show();
+        }
+    }
 </script>
 
 <svelte:window oncontextmenu={closeMenu} />
@@ -127,6 +141,8 @@
 <ToastStack />
 
 <AddMemberModal bind:this={addMemberModal} />
+
+<MemberDatesModal bind:this={memberDatesModal} />
 
 <ConfirmDeleteModal expectedInput={memberName} id={menu.data.activeId}
                     title="Mitglied löschen" subTitle="Sind Sie sich sicher das Sie dieses Mitglied löschen möchten?"
@@ -152,7 +168,11 @@
     <DesktopSidebar currentPage="members" />
     <div class="flex flex-col w-full h-dvh overflow-hidden p-10 min-h-0">
         <PageHeader title="Mitglieder" subTitle="Verwaltung aller Vereinsmitglieder" showSlot={viewport.width > 1000}>
-            {#if viewport.width > 1000}
+            {#if viewport.width > 1350}
+                <Button type="primary" onclick={showMemberDetailsModal}>
+                    <span class="material-symbols-rounded text-icon-dt-4 mr-2">event_note</span>
+                    <p class="text-dt-4 text-nowrap">Mitglieder Termine</p>
+                </Button>
                 <Button type="primary" onclick={showAddMemberModal}>
                     <span class="material-symbols-rounded text-icon-dt-4 mr-2">add</span>
                     <p class="text-dt-4 text-nowrap">Mitglied hinzufügen</p>
@@ -160,7 +180,11 @@
             {/if}
         </PageHeader>
 
-        {#if viewport.width <= 1000}
+        {#if viewport.width <= 1350}
+            <Button type="primary" marginTop="4" onclick={showMemberDetailsModal}>
+                <span class="material-symbols-rounded text-icon-dt-5 mr-2">event_note</span>
+                <p class="text-dt-6 text-nowrap max-[430px]:ml-2">Mitglieder Termine</p>
+            </Button>
             <Button type="primary" onclick={showAddMemberModal} marginTop="4">
                 <span class="material-symbols-rounded text-icon-dt-5">add</span>
                 <p class="text-dt-6 text-nowrap max-[430px]:ml-2">Mitglied hinzufügen</p>
@@ -220,7 +244,7 @@
                         </div>
                     </td>
                     <td class="px-6 py-4">
-                        <p class="min-[1300px]:text-dt-4 text-dt-7 text-gv-dark-text text-nowrap truncate">{getYearFromISOString(member.joined)}</p>
+                        <p class="min-[1300px]:text-dt-4 text-dt-7 text-gv-dark-text text-nowrap truncate tabular-nums">{getYearFromISOString(member.joined)}</p>
                     </td>
                     <td class="px-6 py-4">
                         <Chip text={statusMapI2D[member.status] || member.status} />

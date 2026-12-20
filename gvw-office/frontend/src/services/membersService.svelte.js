@@ -1,6 +1,6 @@
 import {
     apiAddMember, apiCheckMember,
-    apiDeleteMember,
+    apiDeleteMember, apiGetMemberDates,
     apiResetMembersPassword,
     apiUpdateMember,
     apiUpdateMemberStatus
@@ -70,6 +70,14 @@ const isFetching = {
     deleteMember: false,
     resetPassword: false
 };
+
+/**
+ * AbortController for the currently running `getMemberDates` request.
+ * Used to cancel stale requests when a new year is selected.
+ *
+ * @type {AbortController|null}
+ */
+let currentGetEntriesRequest = null;
 
 /**
  * Map of in-flight member existence checks, keyed by member ID,
@@ -321,5 +329,49 @@ export async function updateMember(member) {
         });
     } finally {
         isFetching.updateMember = false;
+    }
+}
+
+/**
+ * Fetches all member dates for a specific year.
+ *
+ * Responsibilities:
+ * - Aborts any previously running request for a different year
+ * - Returns an empty array if the request is aborted or fails
+ * - Delegates global API errors to the global handler
+ * - Displays an error toast if the response data is incomplete
+ *
+ * @async
+ * @param {string} year - The year to query
+ * @returns {Promise<Array>} List of member dates for the given year, or an empty array on failure
+ */
+export async function getMemberDates(year) {
+    currentGetEntriesRequest?.abort();
+
+    const controller = new AbortController();
+    currentGetEntriesRequest = controller;
+
+    try {
+        const { resp, body } = await apiGetMemberDates(year, controller.signal);
+        if (controller.signal.aborted) return [];
+
+        const normalized = normalizeResponse(resp);
+
+        if (handleGlobalApiError(normalized)) return [];
+
+        if (!Array.isArray(body.data)) {
+            addToast({
+                title: "Fehler beim laden der Termine",
+                subTitle: viewport.isMobile ? "" : "Die Mitglieder Termine für das gewählte Jahr konnten nicht geladen werden.",
+                type: "error"
+            });
+            return [];
+        }
+
+        return body.data;
+    } finally {
+        if (currentGetEntriesRequest === controller) {
+            currentGetEntriesRequest = null;
+        }
     }
 }

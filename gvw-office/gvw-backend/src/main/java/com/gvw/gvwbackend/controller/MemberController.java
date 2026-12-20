@@ -3,6 +3,7 @@ package com.gvw.gvwbackend.controller;
 import com.gvw.gvwbackend.dto.request.AddMemberRequestDTO;
 import com.gvw.gvwbackend.dto.request.UpdateMemberRequestDTO;
 import com.gvw.gvwbackend.dto.request.UpdateMemberStatusRequestDTO;
+import com.gvw.gvwbackend.dto.response.MemberDateResponseDTO;
 import com.gvw.gvwbackend.dto.response.MemberResponseDTO;
 import com.gvw.gvwbackend.exception.ErrorAction;
 import com.gvw.gvwbackend.exception.ErrorDomain;
@@ -80,5 +81,12 @@ public class MemberController {
       @PathVariable String id, @Valid @RequestBody UpdateMemberStatusRequestDTO request) {
     List<String> revisions = memberService.updateMemberStatus(id, request.rev());
     return Map.of("rev_member", revisions.get(0), "rev_user", revisions.get(1));
+  }
+
+  @GetMapping("/dates/{year}")
+  @PreAuthorize("hasAnyRole('ADMIN', 'BOARD_MEMBER')")
+  public Map<String, List<MemberDateResponseDTO>> getMemberDates(@PathVariable int year) {
+    List<MemberDateResponseDTO> dtos = memberService.getMemberDates(year);
+    return Map.of("data", dtos);
   }
 }

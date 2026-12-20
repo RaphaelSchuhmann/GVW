@@ -2,16 +2,20 @@ package com.gvw.gvwbackend.service;
 
 import com.gvw.gvwbackend.dto.request.AddMemberRequestDTO;
 import com.gvw.gvwbackend.dto.request.UpdateMemberRequestDTO;
+import com.gvw.gvwbackend.dto.response.MemberDateResponseDTO;
 import com.gvw.gvwbackend.dto.response.MemberResponseDTO;
 import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.mapper.MemberMapper;
 import com.gvw.gvwbackend.model.Member;
+import com.gvw.gvwbackend.model.MemberStatus;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
+import com.gvw.gvwbackend.model.helper.MemberDateType;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.*;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -34,6 +38,14 @@ public class MemberService {
   private final SseService sseService;
   private final UserService userService;
   private static final Logger log = LoggerFactory.getLogger(MemberService.class);
+
+  private static final Set<Integer> ACTIVE_BIRTHDAY_ANNIVERSARIES = Set.of(50, 60, 65);
+  private static final Set<Integer> PASSIVE_BIRTHDAY_ANNIVERSARIES = Set.of();
+  private static final Set<Integer> ACTIVE_HONOR_ANNIVERSARIES = Set.of(10, 25, 40, 50, 60);
+  private static final Set<Integer> PASSIVE_HONOR_ANNIVERSARIES = Set.of(25, 40, 50, 60);
+  private static final Set<Integer> WEDDING_ANNIVERSARIES = Set.of(25, 50, 60);
+  private static final int BIRTHDAY_ANNIVERSARIES_FROM = 70;
+  private static final int BIRTHDAY_ANNIVERSARIES_INTERVAL = 10;
 
   /**
    * Creates a new member service instance.
@@ -80,7 +92,7 @@ public class MemberService {
                     m.getPhone(),
                     m.getAddress(),
                     m.getVoice(),
-                    m.getStatus(),
+                    m.getStatus().getValue(),
                     m.getRole().getValue(),
                     m.getBirthdate(),
                     m.getJoined(),
@@ -246,7 +258,8 @@ public class MemberService {
     Member member = getMemberById(request.id(), ErrorAction.UPDATE);
     User user = getUserByMemberId(request.id(), ErrorAction.UPDATE);
 
-    boolean statusChanged = !Objects.equals(member.getStatus(), request.status());
+    MemberStatus newStatus = MemberStatus.fromString(request.status());
+    boolean statusChanged = member.getStatus() != newStatus;
 
     Member originalMember = member.toBuilder().build();
 
@@ -257,12 +270,12 @@ public class MemberService {
 
     member.setRev(request.rev());
 
-    if (request.status().equals("active")) {
+    if (newStatus == MemberStatus.ACTIVE) {
       user.setUserActive(true);
-      member.setStatus("active");
+      member.setStatus(MemberStatus.ACTIVE);
     } else {
       user.setUserActive(false);
-      member.setStatus("inactive");
+      member.setStatus(MemberStatus.INACTIVE);
     }
 
     String memberRev = dbService.update("members", member.getId(), member);
@@ -277,7 +290,7 @@ public class MemberService {
       throw ex;
     }
 
-    if (statusChanged && request.status().equals("active")) {
+    if (statusChanged && newStatus == MemberStatus.ACTIVE) {
       userService.resetPasswordUsingId(user.getId());
     }
 
@@ -310,9 +323,10 @@ public class MemberService {
     Member originalMember = member.toBuilder().build();
 
     member.setRev(_rev);
-    member.setStatus("active".equals(member.getStatus()) ? "inactive" : "active");
+    member.setStatus(
+        member.getStatus() == MemberStatus.ACTIVE ? MemberStatus.INACTIVE : MemberStatus.ACTIVE);
 
-    if (member.getStatus().equals("active")) {
+    if (member.getStatus() == MemberStatus.ACTIVE) {
       user.setUserActive(true);
       user.setChangePassword(true);
     } else {
@@ -330,13 +344,92 @@ public class MemberService {
       throw ex;
     }
 
-    if (member.getStatus().equals("active")) {
+    if (member.getStatus() == MemberStatus.ACTIVE) {
       userService.resetPasswordUsingMemberId(id);
     }
 
     sseService.sendRefresh("MEMBERS");
 
     return List.of(memberRev, userRev);
+  }
+
+  public List<MemberDateResponseDTO> getMemberDates(int year) {
+    if (year < 1) {
+      throw new BadRequestException(
+          String.valueOf(ErrorDomain.MEMBER.createCode(ErrorAction.READ_ALL, 400)));
+    }
+
+    Map<String, Object> memberQuery = getMemberQuery(year);
+    List<Member> members = dbService.findAllByQuery("members", memberQuery, Member.class);
+
+    List<MemberDateResponseDTO> dtos = new ArrayList<>();
+
+    for (Member member : members) {
+      String name = member.getName() + " " + member.getSurname();
+
+      if (member.getBirthdate() != null && isBirthdayAnniversary(member, year)) {
+        int anniversary = year - getYear(member.getBirthdate());
+        dtos.add(
+            new MemberDateResponseDTO(
+                member.getId(),
+                name,
+                MemberDateType.BIRTHDAY,
+                anniversary,
+                member.getBirthdate(),
+                member.getStatus()));
+      }
+
+      if (member.getJoined() != null && isHonorAnniversary(member, year)) {
+        int anniversary = year - getYear(member.getJoined());
+        dtos.add(
+            new MemberDateResponseDTO(
+                member.getId(),
+                name,
+                MemberDateType.HONOR,
+                anniversary,
+                member.getJoined(),
+                member.getStatus()));
+      }
+
+      if (Boolean.TRUE.equals(member.getIsMarried())
+          && member.getMarriedSince() != null
+          && isWeddingAnniversary(member, year)) {
+        int anniversary = year - getYear(member.getMarriedSince());
+        dtos.add(
+            new MemberDateResponseDTO(
+                member.getId(),
+                name,
+                MemberDateType.WEDDING,
+                anniversary,
+                member.getMarriedSince(),
+                member.getStatus()));
+      }
+    }
+
+    return dtos;
+  }
+
+  private @NonNull Map<String, Object> getMemberQuery(int year) {
+    LocalDate endDate = LocalDate.of(year, 12, 31);
+
+    return Map.of(
+        "selector",
+        Map.of(
+            "$or",
+            List.of(
+                Map.of("birthdate", Map.of("$lte", endDate.toString())),
+                Map.of("isMarried", true, "marriedSince", Map.of("$lte", endDate.toString())),
+                Map.of("joined", Map.of("$lte", endDate.toString())))),
+        "fields",
+        List.of(
+            "_id",
+            "name",
+            "surname",
+            "birthdate",
+            "marriedSince",
+            "isMarried",
+            "joined",
+            "status"));
   }
 
   /**
@@ -367,7 +460,7 @@ public class MemberService {
     member.setAddress(request.address());
     member.setVoice(request.voice());
     member.setRole(Role.fromString(request.role()));
-    member.setStatus(request.status());
+    member.setStatus(MemberStatus.fromString(request.status()));
     member.setBirthdate(request.birthdate());
     member.setJoined(request.joined());
     member.setIsMarried(request.isMarried());
@@ -428,5 +521,48 @@ public class MemberService {
     } catch (RuntimeException rollbackEx) {
       log.error("Failed to roll back member update", rollbackEx);
     }
+  }
+
+  private int getYear(String date) {
+    String trimmed = date.trim();
+
+    if (trimmed.length() == 4) {
+      return Integer.parseInt(trimmed);
+    }
+
+    if (trimmed.contains("T")) {
+      return Instant.parse(trimmed).atZone(ZoneOffset.UTC).getYear();
+    }
+
+    return LocalDate.parse(trimmed).getYear();
+  }
+
+  private boolean isBirthdayAnniversary(Member member, int year) {
+    int age = year - getYear(member.getBirthdate());
+
+    Set<Integer> anniversaries =
+        member.getStatus() == MemberStatus.ACTIVE
+            ? ACTIVE_BIRTHDAY_ANNIVERSARIES
+            : PASSIVE_BIRTHDAY_ANNIVERSARIES;
+
+    return anniversaries.contains(age)
+        || (age >= BIRTHDAY_ANNIVERSARIES_FROM && age % BIRTHDAY_ANNIVERSARIES_INTERVAL == 0);
+  }
+
+  private boolean isWeddingAnniversary(Member member, int year) {
+    int anniversary = year - getYear(member.getMarriedSince());
+
+    return WEDDING_ANNIVERSARIES.contains(anniversary);
+  }
+
+  private boolean isHonorAnniversary(Member member, int year) {
+    int anniversary = year - getYear(member.getJoined());
+
+    Set<Integer> anniversaries =
+        member.getStatus() == MemberStatus.ACTIVE
+            ? ACTIVE_HONOR_ANNIVERSARIES
+            : PASSIVE_HONOR_ANNIVERSARIES;
+
+    return anniversaries.contains(anniversary);
   }
 }

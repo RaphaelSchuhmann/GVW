@@ -15,6 +15,9 @@ public interface MemberMapper {
   @Mapping(
       target = "role",
       expression = "java(com.gvw.gvwbackend.model.Role.fromString(dto.role()))")
+  @Mapping(
+      target = "status",
+      expression = "java(com.gvw.gvwbackend.model.MemberStatus.fromString(dto.status()))")
   void updateMemberFromDto(UpdateMemberRequestDTO dto, @MappingTarget Member member);
 
   @Mapping(target = "name", expression = "java(dto.name() + \" \" + dto.surname())")

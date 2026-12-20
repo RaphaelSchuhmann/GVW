@@ -50,7 +50,7 @@ public class DashboardService {
     List<Member> members = dbService.findAll("members", Member.class);
     List<DashboardMemberSummaryDTO> responseMemberData =
         members.stream()
-            .map(m -> new DashboardMemberSummaryDTO(m.getStatus(), m.getVoice()))
+            .map(m -> new DashboardMemberSummaryDTO(m.getStatus().getValue(), m.getVoice()))
             .toList();
 
     List<Event> events = dbService.findAll("events", Event.class);

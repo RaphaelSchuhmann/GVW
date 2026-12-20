@@ -37,7 +37,7 @@ export async function apiGetDaysWithEventsForMonth(year, month) {
  * @param {Number} year - the year to filter for.
  * @param {Number} month - the month to filter for.
  * @param {Number} day - the day to filter for.
- * @param {AbortSignal} [signal=null] - The abort signal from an AbortContorller.
+ * @param {AbortSignal} [signal=null] - The abort signal from an AbortController.
  *
  * @returns {Promise<{ resp: Response | null, body: any | null }>}
  * An object containing the raw fetch Response (`resp`) and the parsed

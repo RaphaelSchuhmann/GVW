@@ -14,7 +14,7 @@
     import PageHeader from "../../components/PageHeader.svelte";
     import DesktopSidebar from "../../components/DesktopSidebar.svelte";
     import Button from "../../components/Button.svelte";
-    import ConfirmDeleteModal from "../../components/ConfirmDeleteModal.svelte";
+    import ConfirmDeleteModal from "../../components/Modals/ConfirmDeleteModal.svelte";
     import Spinner from "../../components/Spinner.svelte";
     import Input from "../../components/Input.svelte";
     import DefaultDatepicker from "../../components/DefaultDatepicker.svelte";
@@ -367,7 +367,7 @@
     /**
      * Reference to the delete confirmation modal.
      * Used to initiate and confirm deployment deletion flow.
-     * @type {import("../../components/ConfirmDeleteModal.svelte").default}
+     * @type {import("../../components/Modals/ConfirmDeleteModal.svelte").default}
      */
     let confirmDeleteUserModal = null;
 

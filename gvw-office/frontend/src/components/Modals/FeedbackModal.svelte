@@ -1,14 +1,14 @@
 <script>
-    import { getDropdownItemsFromMap, severityMap, submitNewItem } from "../services/reportHubService.svelte";
-    import { appSettings } from "../stores/appSettings.svelte";
-    import Dropdown from "./Dropdown.svelte";
-    import Input from "./Input.svelte";
-    import Modal from "./Modal.svelte";
-    import TabBar from "./TabBar.svelte";
-    import Textarea from "./Textarea.svelte";
-    import Spinner from "./Spinner.svelte";
-    import Button from "./Button.svelte";
-    import Sentiment from "./Sentiment.svelte";
+    import { getDropdownItemsFromMap, severityMap, submitNewItem } from "../../services/reportHubService.svelte.js";
+    import { appSettings } from "../../stores/appSettings.svelte.js";
+    import Dropdown from "../Dropdown.svelte";
+    import Input from "../Input.svelte";
+    import Modal from "../Modal.svelte";
+    import TabBar from "../TabBar.svelte";
+    import Textarea from "../Textarea.svelte";
+    import Spinner from "../Spinner.svelte";
+    import Button from "../Button.svelte";
+    import Sentiment from "../Sentiment.svelte";
 
     let {
         isMobile = false,
@@ -17,7 +17,7 @@
 
     let selectedView = $state("Feedback");
 
-    /** @type {import("../components/Modal.svelte").default} */
+    /** @type {import("../Modal.svelte").default} */
     let modal = null;
 
     let isSubmitting = $state(false);

@@ -11,7 +11,7 @@
     import Chip from "../../components/Chip.svelte";
     import Card from "../../components/Card.svelte";
     import MobileSidebar from "../../components/MobileSidebar.svelte";
-    import AddEventModal from "../../components/AddEventModal.svelte";
+    import AddEventModal from "../../components/Modals/AddEventModal.svelte";
     import EmptyState from "../../components/EmptyState.svelte";
 
     // ================
@@ -20,7 +20,7 @@
     /**
      * Reference to the "Add Event" modal.
      * Controls visibility and lifecycle of the member creation dialog.
-     * @type {import("../../components/AddEventModal.svelte").default}
+     * @type {import("../../components/Modals/AddEventModal.svelte").default}
      */
     let addEventModal = null;
 

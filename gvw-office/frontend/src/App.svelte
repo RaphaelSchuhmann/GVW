@@ -29,7 +29,7 @@
     import { initSettingsSync } from "./services/appSettingsSyncService.svelte.js";
     import { initFontLoader } from "./stores/appLoading.svelte.js";
     import { getTodayDeployments } from "./services/deploymentService.svelte.js";
-    import DowntimeModal from "./components/DowntimeModal.svelte";
+    import DowntimeModal from "./components/Modals/DowntimeModal.svelte";
 
     const routes = {
         "/": Login,

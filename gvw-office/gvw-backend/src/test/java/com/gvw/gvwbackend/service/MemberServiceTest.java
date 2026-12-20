@@ -12,6 +12,7 @@ import com.gvw.gvwbackend.exception.ConflictException;
 import com.gvw.gvwbackend.exception.NotFoundException;
 import com.gvw.gvwbackend.mapper.MemberMapper;
 import com.gvw.gvwbackend.model.Member;
+import com.gvw.gvwbackend.model.MemberStatus;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import java.util.List;
@@ -50,7 +51,7 @@ class MemberServiceTest {
     member.setPhone("123456789");
     member.setAddress("123 Street");
     member.setVoice("Soprano");
-    member.setStatus("active");
+    member.setStatus(MemberStatus.ACTIVE);
     member.setRole(Role.MEMBER);
     member.setBirthdate("1990-01-01");
     member.setJoined("2020-01-01");
@@ -238,7 +239,7 @@ class MemberServiceTest {
     List<String> result = memberService.updateMemberStatus("member-1", "1-abc");
 
     assertEquals(2, result.size());
-    assertEquals("inactive", member.getStatus());
+    assertEquals(MemberStatus.INACTIVE, member.getStatus());
     verify(sseService).sendRefresh("MEMBERS");
   }
 
