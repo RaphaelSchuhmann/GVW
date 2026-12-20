@@ -5,7 +5,20 @@ import { appSettings } from "../stores/appSettings.svelte.js";
 import { lastRefresh } from "../stores/sseStore.svelte.js";
 import { untrack } from "svelte";
 
+/**
+ * Flag indicating whether a settings fetch is currently in progress,
+ * used to prevent duplicate concurrent requests.
+ *
+ * @type {boolean}
+ */
 let isFetching = false;
+
+/**
+ * Flag indicating whether settings synchronization has been initialized,
+ * used to prevent multiple initializations.
+ *
+ * @type {boolean}
+ */
 let isRunning = false;
 
 /**

@@ -206,6 +206,12 @@ export function bulkInsertImageBlocks(images, items, insertAfterIndex) {
     items.splice(insertAfterIndex + 1, 0, ...newBlocks);
 }
 
+/**
+ * Set of image IDs for which a fetch request is currently in flight,
+ * used to prevent duplicate concurrent image requests.
+ *
+ * @type {Set<string>}
+ */
 const pendingDocumentImages = new Set();
 
 /**

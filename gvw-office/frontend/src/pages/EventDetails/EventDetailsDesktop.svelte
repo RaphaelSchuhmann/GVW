@@ -21,7 +21,7 @@
     import DesktopSidebar from "../../components/DesktopSidebar.svelte";
     import Button from "../../components/Button.svelte";
     import Input from "../../components/Input.svelte";
-    import ConfirmDeleteModal from "../../components/ConfirmDeleteModal.svelte";
+    import ConfirmDeleteModal from "../../components/Modals/ConfirmDeleteModal.svelte";
     import Dropdown from "../../components/Dropdown.svelte";
     import DefaultDatepicker from "../../components/DefaultDatepicker.svelte";
     import TabBar from "../../components/TabBar.svelte";
@@ -151,7 +151,7 @@
     /**
      * Reference to the delete confirmation modal.
      * Used to initiate and confirm event deletion flow.
-     * @type {import("../../components/ConfirmDeleteModal.svelte").default}
+     * @type {import("../../components/Modals/ConfirmDeleteModal.svelte").default}
      */
     let confirmDeleteEventModal = null;
 

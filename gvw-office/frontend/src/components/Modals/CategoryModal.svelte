@@ -1,7 +1,7 @@
 <script>
-    import Modal from "./Modal.svelte";
-    import { getCategoryCount, getLibraryCategories } from "../services/libraryService.svelte";
-    import { addScoreCategory, deleteScoreCategory } from "../services/appSettingsService.svelte";
+    import Modal from "../Modal.svelte";
+    import { getCategoryCount, getLibraryCategories } from "../../services/libraryService.svelte.js";
+    import { addScoreCategory, deleteScoreCategory } from "../../services/appSettingsService.svelte.js";
 
     let {
         isMobile = false,
@@ -10,7 +10,7 @@
         ...restProps
     } = $props();
 
-    /** @type {import("./Modal.svelte").default} */
+    /** @type {import("../Modal.svelte").default} */
     let modal = null;
 
     let categoryInput = $state("");

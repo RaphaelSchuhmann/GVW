@@ -11,7 +11,8 @@
     import SearchBar from "../../components/SearchBar.svelte";
     import Chip from "../../components/Chip.svelte";
     import MobileSidebar from "../../components/MobileSidebar.svelte";
-    import AddMemberModal from "../../components/AddMemberModal.svelte";
+    import AddMemberModal from "../../components/Modals/AddMemberModal.svelte";
+    import MemberDatesModal from "../../components/Modals/MemberDatesModal.svelte";
 
     // ==================
     // MODAL REFERENCES
@@ -19,15 +20,28 @@
     /**
      * Reference to the "Add Member" modal.
      * Controls visibility and lifecycle of the member creation dialog.
-     * @type {import("../../components/AddMemberModal.svelte").default}
+     * @type {import("../../components/Modals/AddMemberModal.svelte").default}
      */
     let addMemberModal = null;
+
+    /**
+     * Reference to the "Member Dates" modal.
+     * Controls visibility and lifecycle of the member dates dialog.
+     * @type {import("../../components/Modals/MemberDatesModal.svelte").default}
+     */
+    let memberDatesModal = null;
 
     let sidebarOpen = $state(false);
 
     function showAddMemberModal() {
         if (addMemberModal) {
             addMemberModal.show();
+        }
+    }
+
+    function showMemberDetailsModal() {
+        if (memberDatesModal) {
+            memberDatesModal.show();
         }
     }
 
@@ -40,6 +54,8 @@
 
 <AddMemberModal bind:this={addMemberModal} isMobile={true}/>
 
+<MemberDatesModal bind:this={memberDatesModal} isMobile={true} />
+
 <MobileSidebar currentPage="members" bind:isOpen={sidebarOpen}/>
 
 <main class="flex overflow-hidden">
@@ -50,6 +66,11 @@
             </button>
         </div>
         <PageHeader title="Mitglieder" subTitle="Verwaltung aller Vereinsmitglieder" showSlot={false}/>
+
+        <Button type="primary" marginTop="4" onclick={showMemberDetailsModal}>
+            <span class="material-symbols-rounded text-icon-dt-5 mr-2">event_note</span>
+            <p class="text-dt-6 text-nowrap max-[430px]:ml-2">Mitglieder Termine</p>
+        </Button>
 
         <Button type="primary" onclick={showAddMemberModal} marginTop="4">
             <span class="material-symbols-rounded text-icon-dt-5">add</span>

@@ -26,7 +26,7 @@ public class Member {
   private String address;
 
   private String voice;
-  private String status;
+  private MemberStatus status;
   private Role role;
 
   private String birthdate;

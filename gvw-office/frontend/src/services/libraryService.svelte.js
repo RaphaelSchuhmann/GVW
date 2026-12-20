@@ -15,6 +15,12 @@ import { triggerFileDownload } from "./utils.js";
 import { apiStreamFilesAsZip } from "../api/apiFiles.svelte.js";
 import { extractFileNameFromContentDisposition } from "./fileService.svelte.js";
 
+/**
+ * Bidirectional mapping between internal voice identifiers and their
+ * German display labels for library scores.
+ *
+ * @type {Object<string, string>}
+ */
 export const voiceMap = {
     "t": "Tenor",
     "t1": "1. Tenor",
@@ -119,6 +125,12 @@ export function getCategoryCount(category) {
     return count;
 }
 
+/**
+ * Map of in-flight score existence checks, keyed by score ID,
+ * used to deduplicate concurrent requests for the same score.
+ *
+ * @type {Map<string, Promise<boolean>>}
+ */
 const pendingChecks = new Map();
 
 /**

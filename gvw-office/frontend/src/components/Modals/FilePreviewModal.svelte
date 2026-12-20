@@ -1,11 +1,11 @@
 <script>
-    import Modal from "./Modal.svelte";
-    import { previewTypesMap, supportedPreviewTypes } from "../services/fileService.svelte.js";
-    import { viewport } from "../stores/viewport.svelte.js";
-    import ImagePreview from "./ImagePreview.svelte";
-    import AudioPlayer from "./AudioPlayer.svelte";
-    import GuitarProViewer from "./GuitarProViewer.svelte";
-    import PDFViewer from "./PDFViewer.svelte";
+    import Modal from "../Modal.svelte";
+    import { previewTypesMap, supportedPreviewTypes } from "../../services/fileService.svelte.js";
+    import { viewport } from "../../stores/viewport.svelte.js";
+    import ImagePreview from "../ImagePreview.svelte";
+    import AudioPlayer from "../AudioPlayer.svelte";
+    import GuitarProViewer from "../GuitarProViewer.svelte";
+    import PDFViewer from "../PDFViewer.svelte";
 
     let {
         isMobile = viewport.isMobile

@@ -4,7 +4,7 @@
     import { logout } from "../services/userService.svelte";
     
     import SidebarButton from "./SidebarButton.svelte";
-    import FeedbackModal from "./FeedbackModal.svelte";
+    import FeedbackModal from "./Modals/FeedbackModal.svelte";
 
     let {
         currentPage = "",
@@ -13,7 +13,7 @@
         ...restProps
     } = $props();
 
-    /** @type {import("../components/FeedbackModal.svelte").default} */
+    /** @type {import("./Modals/FeedbackModal.svelte").default} */
     let feedbackModal = null;
 
     const memberAccess = ["admin", "board_member"];

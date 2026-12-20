@@ -3,7 +3,7 @@
     import { appSettings } from "../../../stores/appSettings.svelte.js";
     import { helpCenterStore } from "../../../stores/helpCenterStore.svelte.js";
     import Button from "../../../components/Button.svelte";
-    import ConfirmDeleteModal from "../../../components/ConfirmDeleteModal.svelte";
+    import ConfirmDeleteModal from "../../../components/Modals/ConfirmDeleteModal.svelte";
     import { getArticle, getArticles, updateHelpCenterArticle } from "../../../services/helpCenterService.svelte.js";
     import { addToast } from "../../../stores/toasts.svelte.js";
     import TextEditor from "../../../components/TextEditor/TextEditor.svelte";
@@ -14,7 +14,7 @@
     /**
      * Reference to the confirm delete modal.
      * Used to programmatically open the confirm deletion dialog.
-     * @type {import("../../../components/ConfirmDeleteModal.svelte").default}
+     * @type {import("../../../components/Modals/ConfirmDeleteModal.svelte").default}
      */
     let confirmDeleteArticleModal = null;
 

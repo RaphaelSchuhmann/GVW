@@ -5,7 +5,7 @@
     import { helpCenterStore } from "../../stores/helpCenterStore.svelte";
 
     import SidebarButton from "./SidebarButton.svelte";
-    import FeedbackModal from "../FeedbackModal.svelte";
+    import FeedbackModal from "../Modals/FeedbackModal.svelte";
 
     let {
         currentCategory = $bindable(""),
@@ -15,7 +15,7 @@
         ...restProps
     } = $props();
 
-    /** @type {import("../../components/FeedbackModal.svelte").default} */
+    /** @type {import("../Modals/FeedbackModal.svelte").default} */
     let feedbackModal = null;
 
     $effect(() => {
