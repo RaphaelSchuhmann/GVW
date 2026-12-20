@@ -353,6 +353,18 @@ public class MemberService {
     return List.of(memberRev, userRev);
   }
 
+  /**
+   * Retrieves all notable member dates for a given year.
+   *
+   * <p>Evaluates each member's birthdate, membership start date ({@code joined}), and wedding date
+   * ({@code marriedSince}) against the configured anniversary rules. Depending on the member's
+   * {@link MemberStatus}, different milestone sets apply for birthdays and honor anniversaries,
+   * while wedding anniversaries are status-independent.
+   *
+   * @param year the calendar year to evaluate dates for
+   * @return list of {@link MemberDateResponseDTO} entries for every matching date
+   * @throws BadRequestException if the year is less than 1
+   */
   public List<MemberDateResponseDTO> getMemberDates(int year) {
     if (year < 1) {
       throw new BadRequestException(
@@ -409,6 +421,16 @@ public class MemberService {
     return dtos;
   }
 
+  /**
+   * Builds the CouchDB query used to load members relevant for a given year.
+   *
+   * <p>Selects members whose birthdate, wedding date, or membership start date is on or before the
+   * end of the requested year, and restricts the returned fields to those needed for date
+   * evaluation.
+   *
+   * @param year the calendar year to build the query for
+   * @return query map for {@link DbService#findAllByQuery}
+   */
   private @NonNull Map<String, Object> getMemberQuery(int year) {
     LocalDate endDate = LocalDate.of(year, 12, 31);
 
@@ -523,6 +545,15 @@ public class MemberService {
     }
   }
 
+  /**
+   * Extracts the calendar year from a date string.
+   *
+   * <p>Supports plain years ({@code "1976"}), ISO-8601 instants
+   * ({@code "1976-05-10T00:00:00.000Z"}), and local dates ({@code "1976-05-10"}).
+   *
+   * @param date the date string to parse
+   * @return the four-digit year contained in the date
+   */
   private int getYear(String date) {
     String trimmed = date.trim();
 
@@ -537,6 +568,17 @@ public class MemberService {
     return LocalDate.parse(trimmed).getYear();
   }
 
+  /**
+   * Checks whether the member's birthdate is a notable birthday in the given year.
+   *
+   * <p>Active members celebrate the configured milestone ages plus every tenth birthday from age
+   * {@value #BIRTHDAY_ANNIVERSARIES_FROM} onwards. Inactive members only celebrate the decade
+   * birthdays.
+   *
+   * @param member the member to check
+   * @param year the calendar year to evaluate
+   * @return {@code true} if the birthday is a notable anniversary this year
+   */
   private boolean isBirthdayAnniversary(Member member, int year) {
     int age = year - getYear(member.getBirthdate());
 
@@ -549,12 +591,32 @@ public class MemberService {
         || (age >= BIRTHDAY_ANNIVERSARIES_FROM && age % BIRTHDAY_ANNIVERSARIES_INTERVAL == 0);
   }
 
+  /**
+   * Checks whether the member's wedding date is a notable anniversary in the given year.
+   *
+   * <p>Wedding anniversaries are status-independent and follow {@link #WEDDING_ANNIVERSARIES}.
+   *
+   * @param member the member to check
+   * @param year the calendar year to evaluate
+   * @return {@code true} if the wedding anniversary is notable this year
+   */
   private boolean isWeddingAnniversary(Member member, int year) {
     int anniversary = year - getYear(member.getMarriedSince());
 
     return WEDDING_ANNIVERSARIES.contains(anniversary);
   }
 
+  /**
+   * Checks whether the member's membership start date is a notable honor anniversary in the given
+   * year.
+   *
+   * <p>Active and inactive members have different milestone sets ({@link
+   * #ACTIVE_HONOR_ANNIVERSARIES} and {@link #PASSIVE_HONOR_ANNIVERSARIES}).
+   *
+   * @param member the member to check
+   * @param year the calendar year to evaluate
+   * @return {@code true} if the honor anniversary is notable this year
+   */
   private boolean isHonorAnniversary(Member member, int year) {
     int anniversary = year - getYear(member.getJoined());
 

@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import com.gvw.gvwbackend.dto.request.AddMemberRequestDTO;
 import com.gvw.gvwbackend.dto.request.UpdateMemberRequestDTO;
+import com.gvw.gvwbackend.dto.response.MemberDateResponseDTO;
 import com.gvw.gvwbackend.dto.response.MemberResponseDTO;
 import com.gvw.gvwbackend.exception.BadRequestException;
 import com.gvw.gvwbackend.exception.ConflictException;
@@ -15,6 +16,8 @@ import com.gvw.gvwbackend.model.Member;
 import com.gvw.gvwbackend.model.MemberStatus;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
+import com.gvw.gvwbackend.model.helper.MemberDateType;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +42,7 @@ class MemberServiceTest {
 
   private Member member;
   private User user;
+  private final int year = LocalDate.now().getYear();
 
   @BeforeEach
   void setUp() {
@@ -73,8 +77,8 @@ class MemberServiceTest {
     List<MemberResponseDTO> result = memberService.getMembers();
 
     assertEquals(1, result.size());
-    assertEquals("member-1", result.get(0).id());
-    assertEquals("John", result.get(0).name());
+    assertEquals("member-1", result.getFirst().id());
+    assertEquals("John", result.getFirst().name());
   }
 
   @Test
@@ -254,5 +258,214 @@ class MemberServiceTest {
 
     assertThrows(
         NotFoundException.class, () -> memberService.updateMemberStatus("non-existent", "1-abc"));
+  }
+
+  @Test
+  void getMemberDates_InvalidYear_ThrowsBadRequest() {
+    assertThrows(BadRequestException.class, () -> memberService.getMemberDates(0));
+    assertThrows(BadRequestException.class, () -> memberService.getMemberDates(-1));
+  }
+
+  @Test
+  void getMemberDates_NoMembers_ReturnsEmptyList() {
+    when(dbService.findAllByQuery(eq("members"), anyMap(), eq(Member.class)))
+        .thenReturn(List.of());
+
+    assertTrue(memberService.getMemberDates(year).isEmpty());
+  }
+
+  @Test
+  void getMemberDates_ActiveMemberMilestoneBirthday_ReturnsBirthday() {
+    String birthdate = (year - 50) + "-05-10"; // turns 50 this year
+    Member m = dateMember(MemberStatus.ACTIVE);
+    m.setBirthdate(birthdate);
+
+    mockMemberDates(m);
+
+    List<MemberDateResponseDTO> result = memberService.getMemberDates(year);
+
+    assertEquals(1, result.size());
+    MemberDateResponseDTO dto = result.getFirst();
+    assertEquals("m1", dto.id());
+    assertEquals("John Doe", dto.name());
+    assertEquals(MemberDateType.BIRTHDAY, dto.type());
+    assertEquals(50, dto.anniversary());
+    assertEquals(birthdate, dto.date());
+    assertEquals(MemberStatus.ACTIVE, dto.status());
+  }
+
+  @Test
+  void getMemberDates_ActiveMemberDecadeBirthday_ReturnsBirthday() {
+    Member m = dateMember(MemberStatus.ACTIVE);
+    m.setBirthdate((year - 70) + "-01-01T00:00:00.000Z"); // turns 70 this year
+
+    mockMemberDates(m);
+
+    List<MemberDateResponseDTO> result = memberService.getMemberDates(year);
+
+    assertEquals(1, result.size());
+    assertEquals(MemberDateType.BIRTHDAY, result.getFirst().type());
+    assertEquals(70, result.getFirst().anniversary());
+  }
+
+  @Test
+  void getMemberDates_PassiveMemberNonMilestoneBirthday_ReturnsEmpty() {
+    Member m = dateMember(MemberStatus.INACTIVE);
+    m.setBirthdate((year - 50) + "-05-10"); // turns 50, not a passive milestone
+
+    mockMemberDates(m);
+
+    assertTrue(memberService.getMemberDates(year).isEmpty());
+  }
+
+  @Test
+  void getMemberDates_PassiveMemberDecadeBirthday_ReturnsBirthday() {
+    Member m = dateMember(MemberStatus.INACTIVE);
+    m.setBirthdate((year - 80) + "-01-01"); // turns 80 this year
+
+    mockMemberDates(m);
+
+    List<MemberDateResponseDTO> result = memberService.getMemberDates(year);
+
+    assertEquals(1, result.size());
+    assertEquals(MemberDateType.BIRTHDAY, result.getFirst().type());
+    assertEquals(80, result.getFirst().anniversary());
+    assertEquals(MemberStatus.INACTIVE, result.getFirst().status());
+  }
+
+  @Test
+  void getMemberDates_NonAnniversaryBirthday_ReturnsEmpty() {
+    Member m = dateMember(MemberStatus.ACTIVE);
+    m.setBirthdate((year - 36) + "-01-01"); // turns 36 this year
+
+    mockMemberDates(m);
+
+    assertTrue(memberService.getMemberDates(year).isEmpty());
+  }
+
+  @Test
+  void getMemberDates_ActiveMemberHonorAnniversary_ReturnsHonor() {
+    String joined = (year - 25) + "-03-15"; // 25 years this year
+    Member m = dateMember(MemberStatus.ACTIVE);
+    m.setJoined(joined);
+
+    mockMemberDates(m);
+
+    List<MemberDateResponseDTO> result = memberService.getMemberDates(year);
+
+    assertEquals(1, result.size());
+    MemberDateResponseDTO dto = result.getFirst();
+    assertEquals(MemberDateType.HONOR, dto.type());
+    assertEquals(25, dto.anniversary());
+    assertEquals(joined, dto.date());
+  }
+
+  @Test
+  void getMemberDates_PassiveMemberNonMilestoneHonor_ReturnsEmpty() {
+    Member m = dateMember(MemberStatus.INACTIVE);
+    m.setJoined((year - 10) + "-01-01"); // 10 years, not a passive milestone
+
+    mockMemberDates(m);
+
+    assertTrue(memberService.getMemberDates(year).isEmpty());
+  }
+
+  @Test
+  void getMemberDates_PassiveMemberMilestoneHonor_ReturnsHonor() {
+    Member m = dateMember(MemberStatus.INACTIVE);
+    m.setJoined((year - 25) + "-01-01"); // 25 years this year
+
+    mockMemberDates(m);
+
+    List<MemberDateResponseDTO> result = memberService.getMemberDates(year);
+
+    assertEquals(1, result.size());
+    assertEquals(MemberDateType.HONOR, result.getFirst().type());
+    assertEquals(25, result.getFirst().anniversary());
+  }
+
+  @Test
+  void getMemberDates_MarriedMemberWeddingAnniversary_ReturnsWedding() {
+    String marriedSince = (year - 25) + "-06-01"; // 25 years this year
+    Member m = dateMember(MemberStatus.ACTIVE);
+    m.setIsMarried(true);
+    m.setMarriedSince(marriedSince);
+
+    mockMemberDates(m);
+
+    List<MemberDateResponseDTO> result = memberService.getMemberDates(year);
+
+    assertEquals(1, result.size());
+    MemberDateResponseDTO dto = result.getFirst();
+    assertEquals(MemberDateType.WEDDING, dto.type());
+    assertEquals(25, dto.anniversary());
+    assertEquals(marriedSince, dto.date());
+  }
+
+  @Test
+  void getMemberDates_UnmarriedMemberWithMarriedSince_ReturnsEmpty() {
+    Member m = dateMember(MemberStatus.ACTIVE);
+    m.setIsMarried(false);
+    m.setMarriedSince((year - 25) + "-06-01");
+
+    mockMemberDates(m);
+
+    assertTrue(memberService.getMemberDates(year).isEmpty());
+  }
+
+  @Test
+  void getMemberDates_MarriedMemberWithoutMarriedSince_ReturnsEmpty() {
+    Member m = dateMember(MemberStatus.ACTIVE);
+    m.setIsMarried(true);
+    m.setMarriedSince(null);
+
+    mockMemberDates(m);
+
+    assertTrue(memberService.getMemberDates(year).isEmpty());
+  }
+
+  @Test
+  void getMemberDates_MemberWithMultipleDates_ReturnsAll() {
+    Member m = dateMember(MemberStatus.ACTIVE);
+    m.setBirthdate((year - 50) + "-05-10"); // 50
+    m.setJoined((year - 25) + "-03-15"); // 25
+    m.setIsMarried(true);
+    m.setMarriedSince((year - 25) + "-06-01"); // 25
+
+    mockMemberDates(m);
+
+    List<MemberDateResponseDTO> result = memberService.getMemberDates(year);
+
+    assertEquals(3, result.size());
+    assertEquals(
+        List.of(MemberDateType.BIRTHDAY, MemberDateType.HONOR, MemberDateType.WEDDING),
+        result.stream().map(MemberDateResponseDTO::type).toList());
+  }
+
+  @Test
+  void getMemberDates_PlainYearDateFormat_ParsesYear() {
+    Member m = dateMember(MemberStatus.ACTIVE);
+    m.setBirthdate(String.valueOf(year - 50)); // turns 50 this year
+
+    mockMemberDates(m);
+
+    List<MemberDateResponseDTO> result = memberService.getMemberDates(year);
+
+    assertEquals(1, result.size());
+    assertEquals(50, result.getFirst().anniversary());
+  }
+
+  private Member dateMember(MemberStatus status) {
+    Member m = new Member();
+    m.setId("m1");
+    m.setName("John");
+    m.setSurname("Doe");
+    m.setStatus(status);
+    return m;
+  }
+
+  private void mockMemberDates(Member... members) {
+    when(dbService.findAllByQuery(eq("members"), anyMap(), eq(Member.class)))
+        .thenReturn(List.of(members));
   }
 }
