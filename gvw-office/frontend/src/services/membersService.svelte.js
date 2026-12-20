@@ -12,6 +12,12 @@ import { viewport } from "../stores/viewport.svelte";
 import { user } from "../stores/user.svelte.js";
 import { membersStore } from "../stores/members.svelte.js";
 
+/**
+ * Bidirectional mapping between internal voice identifiers and their
+ * German display labels.
+ *
+ * @type {Object<string, string>}
+ */
 export const voiceMapI2D = {
     "tenor1": "1. Tenor",
     "tenor2": "2. Tenor",
@@ -20,6 +26,12 @@ export const voiceMapI2D = {
     "other": "Sonstige"
 };
 
+/**
+ * Bidirectional mapping between German voice display labels and their
+ * internal identifiers (reverse of {@link voiceMapI2D}).
+ *
+ * @type {Object<string, string>}
+ */
 export const voiceMapD2I = {
     "1. Tenor": "tenor1",
     "2. Tenor": "tenor2",
@@ -28,11 +40,23 @@ export const voiceMapD2I = {
     "Sonstige": "other"
 }
 
+/**
+ * Bidirectional mapping between member status identifiers and their
+ * German display labels.
+ *
+ * @type {Object<string, string>}
+ */
 export const statusMapI2D = {
     "active": "Aktiv",
     "inactive": "Passiv"
 };
 
+/**
+ * Bidirectional mapping between German member status labels and their
+ * internal identifiers (reverse of {@link statusMapI2D}).
+ *
+ * @type {Object<string, string>}
+ */
 export const statusMapD2I = {
     "Aktiv": "active",
     "Passiv": "inactive",
@@ -47,6 +71,12 @@ const isFetching = {
     resetPassword: false
 };
 
+/**
+ * Map of in-flight member existence checks, keyed by member ID,
+ * used to deduplicate concurrent requests for the same member.
+ *
+ * @type {Map<string, Promise<boolean>>}
+ */
 const pendingChecks = new Map();
 
 /**

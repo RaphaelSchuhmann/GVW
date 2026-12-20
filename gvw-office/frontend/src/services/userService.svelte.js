@@ -17,8 +17,20 @@ import { resetPageState } from "./filterService.svelte";
 import { teardownEventSource } from "./sse-handler.js";
 import { userManagerStore } from "../stores/userManager.svelte.js";
 
+/**
+ * Time-to-live for cached user data in milliseconds (2 minutes).
+ * Data older than this threshold is considered stale and refetched.
+ *
+ * @type {number}
+ */
 const USER_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
+/**
+ * Bidirectional mapping between internal role identifiers and their
+ * German display labels.
+ *
+ * @type {Object<string, string>}
+ */
 export const roleMapI2D = {
     "admin": "Admin",
     "secretary": "Schriftführer",
@@ -28,6 +40,12 @@ export const roleMapI2D = {
     "librarian": "Notenwart"
 };
 
+/**
+ * Bidirectional mapping between German role display labels and their
+ * internal identifiers (reverse of {@link roleMapI2D}).
+ *
+ * @type {Object<string, string>}
+ */
 export const roleMapD2I = {
     "Admin": "admin",
     "Mitglied": "member",
@@ -37,6 +55,12 @@ export const roleMapD2I = {
     "Notenwart": "librarian",
 }
 
+/**
+ * Bidirectional mapping between role filter labels and internal role
+ * identifiers, including the "all" pseudo-role used for unfiltered views.
+ *
+ * @type {Object<string, string>}
+ */
 export const filterRoleMap = {
     "Alle Rollen": "all",
     "Admin": "admin",
@@ -146,6 +170,12 @@ export function logout() {
     clearValue("authToken");
 }
 
+/**
+ * Map of in-flight user existence checks, keyed by user ID,
+ * used to deduplicate concurrent requests for the same user.
+ *
+ * @type {Map<string|number, Promise<boolean>>}
+ */
 const pendingChecks = new Map();
 
 /**

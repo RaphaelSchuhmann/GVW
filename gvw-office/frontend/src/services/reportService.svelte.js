@@ -14,6 +14,12 @@ import { reportsStore } from "../stores/report.svelte.js";
 import { pendingImages } from "./textEditorService.svelte.js";
 import { apiStreamFilesAsZip } from "../api/apiFiles.svelte.js";
 
+/**
+ * Bidirectional mapping between German report type labels and their
+ * internal identifiers.
+ *
+ * @type {Object<string, string>}
+ */
 export const reportTypeMap = {
     "Jahresbericht": "annualReport",
     "Protokoll": "protocol",
@@ -25,6 +31,12 @@ export const reportTypeMap = {
     "other": "Sonstigerbericht"
 };
 
+/**
+ * Bidirectional mapping between report type filter labels and internal
+ * identifiers, including the "all" pseudo-type used for unfiltered views.
+ *
+ * @type {Object<string, string>}
+ */
 export const reportTypeFilterMap = {
     "": "all",
     "Alle Typen": "all",
@@ -50,6 +62,12 @@ let isFetching = {
     updateReport: false,
 };
 
+/**
+ * Map of in-flight report existence checks, keyed by report ID,
+ * used to deduplicate concurrent requests for the same report.
+ *
+ * @type {Map<string, Promise<boolean>>}
+ */
 const pendingChecks = new Map();
 
 /**

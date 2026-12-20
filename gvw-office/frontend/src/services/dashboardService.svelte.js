@@ -67,6 +67,7 @@ export async function loadDashboardData() {
 }
 
 /**
+ * Gets voice count from the dashboard store.
  *
  * @returns {Object} Voice distribution counts
  * @returns {number} returns.tenor1 - Number of tenor1 members
@@ -83,6 +84,21 @@ export function getVoiceCounts() {
     };
 }
 
+/**
+ * Loads and populates admin dashboard data from the API.
+ *
+ * Responsibilities:
+ * - Only runs for users with the "admin" role
+ * - Prevents duplicate requests using `isFetching.adminDashboard`
+ * - Fetches aggregated admin data (feedback, bug reports, users, deployments)
+ * - Delegates global API errors to the global handler
+ * - Displays a warning toast on incomplete responses
+ * - Updates the admin dashboard store with the received data
+ *
+ * @async
+ * @function loadAdminDashboardData
+ * @returns {Promise<void>}
+ */
 export async function loadAdminDashboardData() {
     if (isFetching.adminDashboard || user.role !== "admin") return;
     isFetching.adminDashboard = true;

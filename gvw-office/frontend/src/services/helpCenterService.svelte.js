@@ -25,8 +25,28 @@ const isFetching = {
     searchArticles: false,
 };
 
+/**
+ * Map of in-flight category existence checks, keyed by category ID,
+ * used to deduplicate concurrent requests for the same category.
+ *
+ * @type {Map<string, Promise<boolean>>}
+ */
 const pendingCategoryChecks = new Map();
+
+/**
+ * Map of in-flight article existence checks, keyed by article ID,
+ * used to deduplicate concurrent requests for the same article.
+ *
+ * @type {Map<string, Promise<boolean>>}
+ */
 const pendingArticleChecks = new Map();
+
+/**
+ * Map of in-flight article search requests, keyed by search query,
+ * used to deduplicate concurrent requests for the same query.
+ *
+ * @type {Map<string, Promise<Array>>}
+ */
 const pendingArticleSearch = new Map();
 
 /**
