@@ -16,6 +16,7 @@
     let honors = $state([]);
 
     let selectedYear = $state(String(currentYear));
+    let requestedYear = null;
 
     /**
      * Reference to the modal.
@@ -31,19 +32,22 @@
     const yearOptions = generateYears(currentYear);
 
     async function onYearChange(year) {
-        if (year === selectedYear) return;
+        if (year === selectedYear || year === requestedYear) return;
 
         await queryDates(year);
     }
 
     async function queryDates(year) {
-        const data = await getMemberDates(year);
+        requestedYear = year;
 
-        birthdays = data.filter(e => e.type === "BIRTHDAY");
-        weddings = data.filter(e => e.type === "WEDDING");
-        honors = data.filter(e => e.type === "HONOR");
+        const resp = await getMemberDates(year);
+        if (resp.success && requestedYear === year) {
+            birthdays = resp.data.filter(e => e.type === "BIRTHDAY");
+            weddings = resp.data.filter(e => e.type === "WEDDING");
+            honors = resp.data.filter(e => e.type === "HONOR");
 
-        selectedYear = year;
+            selectedYear = year;
+        }
     }
 
     export function show() {

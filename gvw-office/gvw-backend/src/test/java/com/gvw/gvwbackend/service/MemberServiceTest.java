@@ -455,6 +455,49 @@ class MemberServiceTest {
     assertEquals(50, result.getFirst().anniversary());
   }
 
+  @Test
+  void getMemberDates_MalformedJoined_SkipsOnlyHonor() {
+    Member m = dateMember(MemberStatus.ACTIVE);
+    m.setBirthdate((year - 50) + "-05-10"); // valid 50th birthday
+    m.setJoined("2001-13-01T00:00:00.000Z"); // malformed month
+
+    mockMemberDates(m);
+
+    List<MemberDateResponseDTO> result = memberService.getMemberDates(year);
+
+    assertEquals(1, result.size());
+    assertEquals(MemberDateType.BIRTHDAY, result.getFirst().type());
+  }
+
+  @Test
+  void getMemberDates_MalformedBirthdate_SkipsOnlyBirthday() {
+    Member m = dateMember(MemberStatus.ACTIVE);
+    m.setBirthdate("1976-13-10"); // malformed month
+    m.setJoined((year - 25) + "-03-15"); // valid 25-year honor
+
+    mockMemberDates(m);
+
+    List<MemberDateResponseDTO> result = memberService.getMemberDates(year);
+
+    assertEquals(1, result.size());
+    assertEquals(MemberDateType.HONOR, result.getFirst().type());
+  }
+
+  @Test
+  void getMemberDates_MalformedMarriedSince_SkipsOnlyWedding() {
+    Member m = dateMember(MemberStatus.ACTIVE);
+    m.setIsMarried(true);
+    m.setMarriedSince("not-a-date");
+    m.setJoined((year - 25) + "-03-15"); // valid 25-year honor
+
+    mockMemberDates(m);
+
+    List<MemberDateResponseDTO> result = memberService.getMemberDates(year);
+
+    assertEquals(1, result.size());
+    assertEquals(MemberDateType.HONOR, result.getFirst().type());
+  }
+
   private Member dateMember(MemberStatus status) {
     Member m = new Member();
     m.setId("m1");

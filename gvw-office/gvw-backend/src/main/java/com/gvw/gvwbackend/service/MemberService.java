@@ -379,40 +379,41 @@ public class MemberService {
     for (Member member : members) {
       String name = member.getName() + " " + member.getSurname();
 
-      if (member.getBirthdate() != null && isBirthdayAnniversary(member, year)) {
-        int anniversary = year - getYear(member.getBirthdate());
+      Integer birthYear = parseYearSafely(member, "birthdate", member.getBirthdate());
+      if (birthYear != null && isBirthdayAnniversary(member.getStatus(), year - birthYear)) {
         dtos.add(
             new MemberDateResponseDTO(
                 member.getId(),
                 name,
                 MemberDateType.BIRTHDAY,
-                anniversary,
+                year - birthYear,
                 member.getBirthdate(),
                 member.getStatus()));
       }
 
-      if (member.getJoined() != null && isHonorAnniversary(member, year)) {
-        int anniversary = year - getYear(member.getJoined());
+      Integer joinedYear = parseYearSafely(member, "joined", member.getJoined());
+      if (joinedYear != null && isHonorAnniversary(member.getStatus(), year - joinedYear)) {
         dtos.add(
             new MemberDateResponseDTO(
                 member.getId(),
                 name,
                 MemberDateType.HONOR,
-                anniversary,
+                year - joinedYear,
                 member.getJoined(),
                 member.getStatus()));
       }
 
-      if (Boolean.TRUE.equals(member.getIsMarried())
-          && member.getMarriedSince() != null
-          && isWeddingAnniversary(member, year)) {
-        int anniversary = year - getYear(member.getMarriedSince());
+      Integer marriedYear =
+          Boolean.TRUE.equals(member.getIsMarried())
+              ? parseYearSafely(member, "marriedSince", member.getMarriedSince())
+              : null;
+      if (marriedYear != null && isWeddingAnniversary(year - marriedYear)) {
         dtos.add(
             new MemberDateResponseDTO(
                 member.getId(),
                 name,
                 MemberDateType.WEDDING,
-                anniversary,
+                year - marriedYear,
                 member.getMarriedSince(),
                 member.getStatus()));
       }
@@ -569,21 +570,43 @@ public class MemberService {
   }
 
   /**
-   * Checks whether the member's birthdate is a notable birthday in the given year.
+   * Parses the year of a single member date field, isolating malformed values.
+   *
+   * <p>Returns {@code null} for absent dates without logging, and for unparseable values logs a
+   * warning containing the member id and field name so only that field is skipped.
+   *
+   * @param member the member owning the date field
+   * @param field name of the date field, used for logging
+   * @param date the raw date string, may be {@code null}
+   * @return the parsed year, or {@code null} if the date is absent or malformed
+   */
+  private Integer parseYearSafely(Member member, String field, String date) {
+    if (date == null) {
+      return null;
+    }
+
+    try {
+      return getYear(date);
+    } catch (RuntimeException ex) {
+      log.warn("Skipping malformed {} value '{}' for member {}", field, date, member.getId());
+      return null;
+    }
+  }
+
+  /**
+   * Checks whether a given age is a notable birthday.
    *
    * <p>Active members celebrate the configured milestone ages plus every tenth birthday from age
    * {@value #BIRTHDAY_ANNIVERSARIES_FROM} onwards. Inactive members only celebrate the decade
    * birthdays.
    *
-   * @param member the member to check
-   * @param year the calendar year to evaluate
-   * @return {@code true} if the birthday is a notable anniversary this year
+   * @param status the member's status, determining the applicable milestone set
+   * @param age the age the member turns in the evaluated year
+   * @return {@code true} if the birthday is a notable anniversary
    */
-  private boolean isBirthdayAnniversary(Member member, int year) {
-    int age = year - getYear(member.getBirthdate());
-
+  private boolean isBirthdayAnniversary(MemberStatus status, int age) {
     Set<Integer> anniversaries =
-        member.getStatus() == MemberStatus.ACTIVE
+        status == MemberStatus.ACTIVE
             ? ACTIVE_BIRTHDAY_ANNIVERSARIES
             : PASSIVE_BIRTHDAY_ANNIVERSARIES;
 
@@ -592,38 +615,30 @@ public class MemberService {
   }
 
   /**
-   * Checks whether the member's wedding date is a notable anniversary in the given year.
+   * Checks whether a given number of years is a notable wedding anniversary.
    *
    * <p>Wedding anniversaries are status-independent and follow {@link #WEDDING_ANNIVERSARIES}.
    *
-   * @param member the member to check
-   * @param year the calendar year to evaluate
-   * @return {@code true} if the wedding anniversary is notable this year
+   * @param anniversary the number of years since the wedding
+   * @return {@code true} if the wedding anniversary is notable
    */
-  private boolean isWeddingAnniversary(Member member, int year) {
-    int anniversary = year - getYear(member.getMarriedSince());
-
+  private boolean isWeddingAnniversary(int anniversary) {
     return WEDDING_ANNIVERSARIES.contains(anniversary);
   }
 
   /**
-   * Checks whether the member's membership start date is a notable honor anniversary in the given
-   * year.
+   * Checks whether a given number of years is a notable honor anniversary.
    *
    * <p>Active and inactive members have different milestone sets ({@link
    * #ACTIVE_HONOR_ANNIVERSARIES} and {@link #PASSIVE_HONOR_ANNIVERSARIES}).
    *
-   * @param member the member to check
-   * @param year the calendar year to evaluate
-   * @return {@code true} if the honor anniversary is notable this year
+   * @param status the member's status, determining the applicable milestone set
+   * @param anniversary the number of years since the membership started
+   * @return {@code true} if the honor anniversary is notable
    */
-  private boolean isHonorAnniversary(Member member, int year) {
-    int anniversary = year - getYear(member.getJoined());
-
+  private boolean isHonorAnniversary(MemberStatus status, int anniversary) {
     Set<Integer> anniversaries =
-        member.getStatus() == MemberStatus.ACTIVE
-            ? ACTIVE_HONOR_ANNIVERSARIES
-            : PASSIVE_HONOR_ANNIVERSARIES;
+        status == MemberStatus.ACTIVE ? ACTIVE_HONOR_ANNIVERSARIES : PASSIVE_HONOR_ANNIVERSARIES;
 
     return anniversaries.contains(anniversary);
   }

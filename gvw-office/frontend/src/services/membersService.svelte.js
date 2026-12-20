@@ -337,13 +337,13 @@ export async function updateMember(member) {
  *
  * Responsibilities:
  * - Aborts any previously running request for a different year
- * - Returns an empty array if the request is aborted or fails
+ * - Returns `{ success: false, data: [] }` if the request is aborted or fails
  * - Delegates global API errors to the global handler
  * - Displays an error toast if the response data is incomplete
  *
  * @async
  * @param {string} year - The year to query
- * @returns {Promise<Array>} List of member dates for the given year, or an empty array on failure
+ * @returns {Promise<{success: boolean, data: Array}>} Whether the request succeeded and the list of member dates (empty array for years with no events)
  */
 export async function getMemberDates(year) {
     currentGetEntriesRequest?.abort();
@@ -353,11 +353,11 @@ export async function getMemberDates(year) {
 
     try {
         const { resp, body } = await apiGetMemberDates(year, controller.signal);
-        if (controller.signal.aborted) return [];
+        if (controller.signal.aborted) return { success: false, data: [] };
 
         const normalized = normalizeResponse(resp);
 
-        if (handleGlobalApiError(normalized)) return [];
+        if (handleGlobalApiError(normalized)) return { success: false, data: [] };
 
         if (!Array.isArray(body.data)) {
             addToast({
@@ -365,10 +365,10 @@ export async function getMemberDates(year) {
                 subTitle: viewport.isMobile ? "" : "Die Mitglieder Termine für das gewählte Jahr konnten nicht geladen werden.",
                 type: "error"
             });
-            return [];
+            return { success: false, data: [] };
         }
 
-        return body.data;
+        return { success: true, data: body.data };
     } finally {
         if (currentGetEntriesRequest === controller) {
             currentGetEntriesRequest = null;
