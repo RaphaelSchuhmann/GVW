@@ -12,6 +12,12 @@ import { viewport } from "../stores/viewport.svelte";
 import { eventsStore } from "../stores/events.svelte";
 import { formatISODateString, getLastDayOfCurrentMonth, isISOString } from "./dateTimeUtils.js";
 
+/**
+ * Bidirectional mapping between event type identifiers and their
+ * German display labels (used for filters and forms).
+ *
+ * @type {Object<string, string>}
+ */
 export const typeMap = {
     "all": "Alle Typen",
     "practice": "Proben",
@@ -26,6 +32,12 @@ export const typeMap = {
     "Sonstiges": "other"
 };
 
+/**
+ * Bidirectional mapping between event status identifiers and their
+ * German display labels.
+ *
+ * @type {Object<string, string>}
+ */
 export const statusMap = {
     "upcoming": "Bevorstehend",
     "finished": "Abgeschlossen",
@@ -33,6 +45,12 @@ export const statusMap = {
     "Abgeschlossen": "finished"
 };
 
+/**
+ * Maps ordinal numbers (as strings) to German ordinal words
+ * used in monthly recurrence descriptions.
+ *
+ * @type {Object<string, string>}
+ */
 export const ordinalMap = {
     "1": "ersten",
     "2": "zweiten",
@@ -41,6 +59,11 @@ export const ordinalMap = {
     "5": "fünften"
 };
 
+/**
+ * Maps weekday numbers (1 = Monday, 7 = Sunday) to German weekday names.
+ *
+ * @type {Object<string, string>}
+ */
 export const weekDayMap = {
     "1": "Montag",
     "2": "Dienstag",
@@ -51,6 +74,12 @@ export const weekDayMap = {
     "7": "Sonntag"
 };
 
+/**
+ * Bidirectional mapping between event recurrence mode identifiers
+ * and their German display labels.
+ *
+ * @type {Object<string, string>}
+ */
 export const modeMap = {
     "Einmalig": "single",
     "Wöchentlich": "weekly",
@@ -276,6 +305,12 @@ export function getDayOfMonthFromDate(dateStr) {
     return parts?.day ?? Number.NaN;
 }
 
+/**
+ * Map of in-flight event existence checks, keyed by event ID,
+ * used to deduplicate concurrent requests for the same event.
+ *
+ * @type {Map<string, Promise<boolean>>}
+ */
 const pendingChecks = new Map();
 
 /**

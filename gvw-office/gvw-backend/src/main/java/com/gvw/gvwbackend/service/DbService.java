@@ -7,6 +7,7 @@ import com.gvw.gvwbackend.exception.DatabaseConnectionException;
 import com.gvw.gvwbackend.exception.DatabaseMappingException;
 import java.net.ConnectException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -252,6 +253,37 @@ public class DbService {
       log.error("Failed to map JSON to {}", clazz.getSimpleName(), e);
       throw new DatabaseMappingException("Failed to map JSON to " + clazz.getSimpleName(), e);
     }
+  }
+
+  /**
+   * Executes a Mango query and returns all matching documents.
+   *
+   * <p>CouchDB's {@code _find} endpoint defaults to a limit of 25 documents. This method first
+   * retrieves the database's document count and uses it as the query limit so no matching documents
+   * are silently truncated.
+   *
+   * @param db target CouchDB database
+   * @param query Mango query selector and options
+   * @param clazz target Java class for document mapping
+   * @return list of all mapped documents matching the query
+   */
+  public <T> List<T> findAllByQuery(String db, Map<String, Object> query, Class<T> clazz) {
+    long docCount = getDocumentCount(db);
+
+    Map<String, Object> fullQuery = new HashMap<>(query);
+    fullQuery.put("limit", Math.max(docCount, 1));
+
+    return findByQuery(db, fullQuery, clazz);
+  }
+
+  private long getDocumentCount(String db) {
+    String url = String.format("%s/%s", baseUrl, db);
+    Map<String, Object> resp = safeExecute(() -> restTemplate.getForObject(url, Map.class), db);
+
+    if (resp == null) return 0;
+
+    Object count = resp.get("doc_count");
+    return count instanceof Number number ? number.longValue() : 0;
   }
 
   /**

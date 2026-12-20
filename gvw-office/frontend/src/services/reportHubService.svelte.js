@@ -12,6 +12,12 @@ import { bugReportStore, feedbackStore } from "../stores/reportHub.svelte";
 import { addToast } from "../stores/toasts.svelte";
 import { viewport } from "../stores/viewport.svelte";
 
+/**
+ * Bidirectional mapping between bug report severity identifiers and
+ * their German display labels.
+ *
+ * @type {Object<string, string>}
+ */
 export const severityMap = {
     "_low": "Niedrig",
     "_medium": "Mittel",
@@ -23,6 +29,12 @@ export const severityMap = {
     "Schwer": "_severe"
 };
 
+/**
+ * Tracks IDs of feedback items and bug reports currently being deleted,
+ * used to prevent duplicate delete operations.
+ *
+ * @type {{FEEDBACK: Set<string|number>, BUG_REPORT: Set<string|number>}}
+ */
 let currentlyDeleting = {
     FEEDBACK: new Set(),
     BUG_REPORT: new Set()

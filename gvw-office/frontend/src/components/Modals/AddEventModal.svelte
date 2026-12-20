@@ -8,19 +8,19 @@
         addEvent,
         getOrdinalFromDateString,
         getWeekDayFromDateStringMondayFirst, getDayOfMonthFromDate
-    } from "../services/eventsService.svelte";
-    import { fetchAndSetRaw } from "../services/filterService.svelte";
-    import { formatISODateString } from "../services/dateTimeUtils.js";
-    import Spinner from "./Spinner.svelte";
-    import Button from "./Button.svelte";
-    import Checkbox from "./Checkbox.svelte";
-    import TabBar from "./TabBar.svelte";
-    import TimePicker from "./TimePicker.svelte";
-    import DefaultDatepicker from "./DefaultDatepicker.svelte";
-    import Textarea from "./Textarea.svelte";
-    import Input from "./Input.svelte";
-    import Dropdown from "./Dropdown.svelte";
-    import Modal from "./Modal.svelte";
+    } from "../../services/eventsService.svelte.js";
+    import { fetchAndSetRaw } from "../../services/filterService.svelte.js";
+    import { formatISODateString } from "../../services/dateTimeUtils.js";
+    import Spinner from "../Spinner.svelte";
+    import Button from "../Button.svelte";
+    import Checkbox from "../Checkbox.svelte";
+    import TabBar from "../TabBar.svelte";
+    import TimePicker from "../TimePicker.svelte";
+    import DefaultDatepicker from "../DefaultDatepicker.svelte";
+    import Textarea from "../Textarea.svelte";
+    import Input from "../Input.svelte";
+    import Dropdown from "../Dropdown.svelte";
+    import Modal from "../Modal.svelte";
 
     // Destructure properties - including responsive configuration flag
     let { onSaveSuccess, isMobile = false } = $props();
@@ -82,7 +82,7 @@
 
         if (eventInput.mode === "monthly") {
             if (eventInput.recurrence.monthlyKind === "date") {
-                eventInput.recurrence.dayOfMonth = Number(eventInput.date.split(".")[0]);
+                eventInput.recurrence.dayOfMonth = getDayOfMonthFromDate(eventInput.date);
                 delete eventInput.recurrence.weekDay;
                 delete eventInput.recurrence.ordinal;
             } else {
@@ -124,14 +124,10 @@
 
     function setMonthlyKindToWeekday() {
         eventInput.recurrence.monthlyKind = "weekday";
-        eventInput.recurrence.weekDay = weekDay;
-        eventInput.recurrence.ordinal = ordinal;
     }
 
     function setMonthlyKindToDate() {
         eventInput.recurrence.monthlyKind = "date";
-        const [day] = eventInput.date.split(".").map(Number);
-        eventInput.recurrence.dayOfMonth = day;
     }
 
     function changeMode(val) { eventInput.mode = modeMap[val] }

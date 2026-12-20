@@ -11,6 +11,7 @@ import com.gvw.gvwbackend.mapper.EventMapper;
 import com.gvw.gvwbackend.model.Event;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -227,7 +228,18 @@ public class EventService {
 
     eventMapper.updateEventFromDto(request, event);
 
+    if (event.getMode() != null) {
+      event.setMode(event.getMode().toLowerCase(Locale.ROOT));
+    }
+
+    event.setRecurrence(normalizeRecurrence(event.getRecurrence()));
+
     event.setRev(request.rev());
+
+    if (!validateRecurrence(event.getMode(), event.getRecurrence())) {
+      throw new BadRequestException(
+          String.valueOf(ErrorDomain.EVENTS.createCode(ErrorAction.UPDATE, 400)));
+    }
 
     String rev = dbService.update("events", event.getId(), event);
 
@@ -259,18 +271,43 @@ public class EventService {
     if (mode.equalsIgnoreCase("monthly")
         && recurrence.getMonthlyKind() != null
         && !recurrence.getMonthlyKind().isBlank()) {
-      return switch (recurrence.getMonthlyKind()) {
+      return switch (recurrence.getMonthlyKind().trim()) {
         case "weekday" ->
-            recurrence.getWeekDay() != null
-                && !recurrence.getWeekDay().isBlank()
-                && recurrence.getOrdinal() != null
-                && !recurrence.getOrdinal().isBlank();
-        case "date" -> recurrence.getDayOfMonth() != null && !recurrence.getDayOfMonth().isBlank();
+            isValidIntInRange(recurrence.getWeekDay(), 1, 7)
+                && isValidIntInRange(recurrence.getOrdinal(), 1, 5);
+        case "date" -> isValidIntInRange(recurrence.getDayOfMonth(), 1, 31);
         default -> false;
       };
     }
 
     return false;
+  }
+
+  private boolean isValidIntInRange(String value, int min, int max) {
+    if (value == null || value.isBlank()) return false;
+    try {
+      int parsed = Integer.parseInt(value.trim());
+      return parsed >= min && parsed <= max;
+    } catch (NumberFormatException e) {
+      return false;
+    }
+  }
+
+  private Event.Recurrence normalizeRecurrence(Event.Recurrence recurrence) {
+    if (recurrence == null) return null;
+
+    recurrence.setMonthlyKind(trimToNull(recurrence.getMonthlyKind()));
+    recurrence.setDayOfMonth(trimToNull(recurrence.getDayOfMonth()));
+    recurrence.setWeekDay(trimToNull(recurrence.getWeekDay()));
+    recurrence.setOrdinal(trimToNull(recurrence.getOrdinal()));
+
+    return recurrence;
+  }
+
+  private String trimToNull(String value) {
+    if (value == null) return null;
+    String trimmed = value.trim();
+    return trimmed.isEmpty() ? null : trimmed;
   }
 
   private Event createEventFromRequest(AddEventRequestDTO request) {
@@ -281,9 +318,9 @@ public class EventService {
     event.setTime(request.time());
     event.setLocation(request.location());
     event.setDescription(request.description());
-    event.setMode(request.mode());
+    event.setMode(request.mode().toLowerCase(Locale.ROOT));
     event.setStatus(request.status());
-    event.setRecurrence(request.recurrence());
+    event.setRecurrence(normalizeRecurrence(request.recurrence()));
 
     return event;
   }

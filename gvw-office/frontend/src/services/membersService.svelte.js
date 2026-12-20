@@ -1,6 +1,6 @@
 import {
     apiAddMember, apiCheckMember,
-    apiDeleteMember,
+    apiDeleteMember, apiGetMemberDates,
     apiResetMembersPassword,
     apiUpdateMember,
     apiUpdateMemberStatus
@@ -12,6 +12,12 @@ import { viewport } from "../stores/viewport.svelte";
 import { user } from "../stores/user.svelte.js";
 import { membersStore } from "../stores/members.svelte.js";
 
+/**
+ * Bidirectional mapping between internal voice identifiers and their
+ * German display labels.
+ *
+ * @type {Object<string, string>}
+ */
 export const voiceMapI2D = {
     "tenor1": "1. Tenor",
     "tenor2": "2. Tenor",
@@ -20,6 +26,12 @@ export const voiceMapI2D = {
     "other": "Sonstige"
 };
 
+/**
+ * Bidirectional mapping between German voice display labels and their
+ * internal identifiers (reverse of {@link voiceMapI2D}).
+ *
+ * @type {Object<string, string>}
+ */
 export const voiceMapD2I = {
     "1. Tenor": "tenor1",
     "2. Tenor": "tenor2",
@@ -28,11 +40,23 @@ export const voiceMapD2I = {
     "Sonstige": "other"
 }
 
+/**
+ * Bidirectional mapping between member status identifiers and their
+ * German display labels.
+ *
+ * @type {Object<string, string>}
+ */
 export const statusMapI2D = {
     "active": "Aktiv",
     "inactive": "Passiv"
 };
 
+/**
+ * Bidirectional mapping between German member status labels and their
+ * internal identifiers (reverse of {@link statusMapI2D}).
+ *
+ * @type {Object<string, string>}
+ */
 export const statusMapD2I = {
     "Aktiv": "active",
     "Passiv": "inactive",
@@ -47,6 +71,20 @@ const isFetching = {
     resetPassword: false
 };
 
+/**
+ * AbortController for the currently running `getMemberDates` request.
+ * Used to cancel stale requests when a new year is selected.
+ *
+ * @type {AbortController|null}
+ */
+let currentGetEntriesRequest = null;
+
+/**
+ * Map of in-flight member existence checks, keyed by member ID,
+ * used to deduplicate concurrent requests for the same member.
+ *
+ * @type {Map<string, Promise<boolean>>}
+ */
 const pendingChecks = new Map();
 
 /**
@@ -291,5 +329,49 @@ export async function updateMember(member) {
         });
     } finally {
         isFetching.updateMember = false;
+    }
+}
+
+/**
+ * Fetches all member dates for a specific year.
+ *
+ * Responsibilities:
+ * - Aborts any previously running request for a different year
+ * - Returns `{ success: false, data: [] }` if the request is aborted or fails
+ * - Delegates global API errors to the global handler
+ * - Displays an error toast if the response data is incomplete
+ *
+ * @async
+ * @param {string} year - The year to query
+ * @returns {Promise<{success: boolean, data: Array}>} Whether the request succeeded and the list of member dates (empty array for years with no events)
+ */
+export async function getMemberDates(year) {
+    currentGetEntriesRequest?.abort();
+
+    const controller = new AbortController();
+    currentGetEntriesRequest = controller;
+
+    try {
+        const { resp, body } = await apiGetMemberDates(year, controller.signal);
+        if (controller.signal.aborted) return { success: false, data: [] };
+
+        const normalized = normalizeResponse(resp);
+
+        if (handleGlobalApiError(normalized)) return { success: false, data: [] };
+
+        if (!Array.isArray(body.data)) {
+            addToast({
+                title: "Fehler beim laden der Termine",
+                subTitle: viewport.isMobile ? "" : "Die Mitglieder Termine für das gewählte Jahr konnten nicht geladen werden.",
+                type: "error"
+            });
+            return { success: false, data: [] };
+        }
+
+        return { success: true, data: body.data };
+    } finally {
+        if (currentGetEntriesRequest === controller) {
+            currentGetEntriesRequest = null;
+        }
     }
 }

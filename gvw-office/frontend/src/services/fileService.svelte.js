@@ -3,10 +3,27 @@ import { apiLoadFile } from "../api/apiFiles.svelte.js";
 import { handleGlobalApiError } from "../api/globalErrorHandler.svelte.js";
 import { addToast } from "../stores/toasts.svelte.js";
 
+/**
+ * Set of file extensions supported for upload/processing in the library.
+ *
+ * @type {Set<string>}
+ */
 export const supportedFileTypes = new Set(["pdf", "png", "jpg", "jpeg", "gif", "mp3", "wav", "midi", "mid", "xml", "musicxml", "mxl", "mscz", "mscx", "sib", "musx", "cap", "capx", "gp", "gp5", "gp3", "gp4", "gpx"]);
 
+/**
+ * Set of file extensions that can be previewed inline.
+ *
+ * @type {Set<string>}
+ */
 export const supportedPreviewTypes = new Set(["pdf", "png", "jpg", "jpeg", "gif", "mp3", "wav", "gp", "gp5", "gp3", "gp4", "gpx"]);
 
+/**
+ * Maps file extensions to their preview renderer type.
+ *
+ * Values: "PDF", "img", "audio", or "at" (alphaTab).
+ *
+ * @type {Object<string, string>}
+ */
 export const previewTypesMap = {
     "pdf": "PDF",
     "png": "img",
@@ -22,6 +39,22 @@ export const previewTypesMap = {
     "gpx": "at"
 };
 
+/**
+ * Loads a file from the backend and determines whether it can be previewed.
+ *
+ * Responsibilities:
+ * - Fetches the file via the API
+ * - Delegates global API errors to the global handler
+ * - Displays an error toast if the received data is empty
+ * - Extracts the filename and extension from the Content-Disposition header
+ *
+ * @async
+ * @param {string} service - The service context used to resolve the file (e.g. "library", "report")
+ * @param {string} documentId - ID of the document the file belongs to
+ * @param {string} fileId - ID of the file to load
+ * @returns {Promise<{isPreviewable: boolean, extension: string, filename: string, blob: Blob}|undefined>}
+ *          Preview information, or undefined if the request failed
+ */
 export async function filePreviewable(service, documentId, fileId) {
     const { resp, body } = await apiLoadFile(service, documentId, fileId);
     const normalized = normalizeResponse(resp);
@@ -53,6 +86,12 @@ export async function filePreviewable(service, documentId, fileId) {
     };
 }
 
+/**
+ * Extracts the filename from a Content-Disposition header value.
+ *
+ * @param {string|null} contentDisposition - The Content-Disposition header value
+ * @returns {string} The extracted filename, or an empty string if not present
+ */
 export function extractFileNameFromContentDisposition(contentDisposition) {
     if (!contentDisposition) return "";
 

@@ -1,15 +1,15 @@
 <script>
-    import Modal from "./Modal.svelte";
-    import Button from "./Button.svelte";
-    import Input from "./Input.svelte";
-    import Spinner from "./Spinner.svelte";
-    import { removeMember } from "../services/membersService.svelte";
-    import { deleteEvent } from "../services/eventsService.svelte";
-    import { deleteScore } from "../services/libraryService.svelte";
-    import { deleteUser } from "../services/userService.svelte";
-    import { addToast } from "../stores/toasts.svelte";
-    import { deleteArticle, deleteHelpCenterCategory } from "../services/helpCenterService.svelte.js";
-    import { deleteDeployment } from "../services/deploymentService.svelte.js";
+    import Modal from "../Modal.svelte";
+    import Button from "../Button.svelte";
+    import Input from "../Input.svelte";
+    import Spinner from "../Spinner.svelte";
+    import { removeMember } from "../../services/membersService.svelte.js";
+    import { deleteEvent } from "../../services/eventsService.svelte.js";
+    import { deleteScore } from "../../services/libraryService.svelte.js";
+    import { deleteUser } from "../../services/userService.svelte.js";
+    import { addToast } from "../../stores/toasts.svelte.js";
+    import { deleteArticle, deleteHelpCenterCategory } from "../../services/helpCenterService.svelte.js";
+    import { deleteDeployment } from "../../services/deploymentService.svelte.js";
 
     const actionMap = {
         "deleteMember": removeMember,
@@ -36,7 +36,7 @@
 
     let confirmInput = $state("");
 
-    /** @type {import("./Modal.svelte").default} */
+    /** @type {import("../Modal.svelte").default} */
     let confirmDeleteModal = null;
 
     let isDeleting = $state(false);

@@ -4,7 +4,7 @@
     import { viewport } from "../stores/viewport.svelte";
     import { filePreviewable, supportedFileTypes } from "../services/fileService.svelte.js";
     import { triggerFileDownload } from "../services/utils.js";
-    import FilePreviewModal from "./FilePreviewModal.svelte";
+    import FilePreviewModal from "./Modals/FilePreviewModal.svelte";
 
     let {
         title = "",

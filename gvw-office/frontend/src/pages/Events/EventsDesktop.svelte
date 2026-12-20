@@ -17,8 +17,8 @@
     import Chip from "../../components/Chip.svelte";
     import ContextMenu from "../../components/ContextMenu.svelte";
     import Card from "../../components/Card.svelte";
-    import ConfirmDeleteModal from "../../components/ConfirmDeleteModal.svelte";
-    import AddEventModal from "../../components/AddEventModal.svelte";
+    import ConfirmDeleteModal from "../../components/Modals/ConfirmDeleteModal.svelte";
+    import AddEventModal from "../../components/Modals/AddEventModal.svelte";
     import EmptyState from "../../components/EmptyState.svelte";
 
     // ================
@@ -28,14 +28,14 @@
     /**
      * Reference to the "Add Event" modal.
      * Controls visibility and lifecycle of the event creation dialog.
-     * @type {import("../../components/AddEventModal.svelte").default}
+     * @type {import("../../components/Modals/AddEventModal.svelte").default}
      */
     let addEventModal = null;
 
     /**
      * Reference to the delete confirmation modal.
      * Used to initiate and confirm event deletion flow.
-     * @type {import("../../components/ConfirmDeleteModal.svelte").default}
+     * @type {import("../../components/Modals/ConfirmDeleteModal.svelte").default}
      */
     let confirmDeleteEventModal = null;
 

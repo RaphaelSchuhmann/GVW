@@ -4,8 +4,6 @@ import {handleGlobalApiError} from "../api/globalErrorHandler.svelte.js";
 import {addToast} from "../stores/toasts.svelte.js";
 import {viewport} from "../stores/viewport.svelte.js";
 import {dashboardStore} from "../stores/dashboard.svelte.js";
-import {formatISODateString} from "./dateTimeUtils.js";
-import {getEventOccurrenceByEvent} from "./eventsService.svelte.js";
 import {user} from "../stores/user.svelte.js";
 import {adminDashboardStore} from "../stores/adminDashboard.svelte.js";
 
@@ -47,8 +45,7 @@ export async function loadDashboardData() {
         if (
             !Array.isArray(body?.members) ||
             !Number.isFinite(body?.totalEvents) ||
-            !Array.isArray(body?.upcomingEvents) ||
-            !Array.isArray(body?.upcomingBirthdays) ||
+            !Number.isFinite(body?.upcomingEvents) ||
             !Number.isFinite(body?.totalScores)
         ) {
             addToast({
@@ -70,36 +67,7 @@ export async function loadDashboardData() {
 }
 
 /**
- * Transforms upcoming events into a simplified structure
- * suitable for UI display.
- *
- * Responsibilities:
- * - Maps raw `dashboardStore.upcomingEvents` into a UI-friendly format
- * - Combines date and time into a single `time` string
- *
- * @function prepareEvents
- * @returns {Array<Object>} List of formatted event objects
- * @returns {string} returns[].title - Event title
- * @returns {string} returns[].time - Combined date and time string
- * @returns {string} returns[].location - Event location
- * @returns {string} returns[].type - Event type
- */
-export function prepareEvents() {
-    return dashboardStore.upcomingEvents.map(event => {
-        const date = event?.date ? formatISODateString(event?.date) : "Unbekannt";
-        const time = event?.time || "";
-
-        return {
-            id: event?.id,
-            title: event?.title || "Unbekannt",
-            time: time ? `${getEventOccurrenceByEvent(event)} - ${time} Uhr` : date,
-            location: event?.location || "Unbekannt",
-            type: event?.type || "other"
-        };
-    });
-}
-
-/**
+ * Gets voice count from the dashboard store.
  *
  * @returns {Object} Voice distribution counts
  * @returns {number} returns.tenor1 - Number of tenor1 members
@@ -116,6 +84,21 @@ export function getVoiceCounts() {
     };
 }
 
+/**
+ * Loads and populates admin dashboard data from the API.
+ *
+ * Responsibilities:
+ * - Only runs for users with the "admin" role
+ * - Prevents duplicate requests using `isFetching.adminDashboard`
+ * - Fetches aggregated admin data (feedback, bug reports, users, deployments)
+ * - Delegates global API errors to the global handler
+ * - Displays a warning toast on incomplete responses
+ * - Updates the admin dashboard store with the received data
+ *
+ * @async
+ * @function loadAdminDashboardData
+ * @returns {Promise<void>}
+ */
 export async function loadAdminDashboardData() {
     if (isFetching.adminDashboard || user.role !== "admin") return;
     isFetching.adminDashboard = true;

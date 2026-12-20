@@ -2,15 +2,20 @@ package com.gvw.gvwbackend.service;
 
 import com.gvw.gvwbackend.dto.request.AddMemberRequestDTO;
 import com.gvw.gvwbackend.dto.request.UpdateMemberRequestDTO;
+import com.gvw.gvwbackend.dto.response.MemberDateResponseDTO;
 import com.gvw.gvwbackend.dto.response.MemberResponseDTO;
 import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.mapper.MemberMapper;
 import com.gvw.gvwbackend.model.Member;
+import com.gvw.gvwbackend.model.MemberStatus;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import com.gvw.gvwbackend.model.helper.MemberDateType;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.*;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -33,6 +38,14 @@ public class MemberService {
   private final SseService sseService;
   private final UserService userService;
   private static final Logger log = LoggerFactory.getLogger(MemberService.class);
+
+  private static final Set<Integer> ACTIVE_BIRTHDAY_ANNIVERSARIES = Set.of(50, 60, 65);
+  private static final Set<Integer> PASSIVE_BIRTHDAY_ANNIVERSARIES = Set.of();
+  private static final Set<Integer> ACTIVE_HONOR_ANNIVERSARIES = Set.of(10, 25, 40, 50, 60);
+  private static final Set<Integer> PASSIVE_HONOR_ANNIVERSARIES = Set.of(25, 40, 50, 60);
+  private static final Set<Integer> WEDDING_ANNIVERSARIES = Set.of(25, 50, 60);
+  private static final int BIRTHDAY_ANNIVERSARIES_FROM = 70;
+  private static final int BIRTHDAY_ANNIVERSARIES_INTERVAL = 10;
 
   /**
    * Creates a new member service instance.
@@ -79,7 +92,7 @@ public class MemberService {
                     m.getPhone(),
                     m.getAddress(),
                     m.getVoice(),
-                    m.getStatus(),
+                    m.getStatus().getValue(),
                     m.getRole().getValue(),
                     m.getBirthdate(),
                     m.getJoined(),
@@ -122,7 +135,9 @@ public class MemberService {
    * @throws NotFoundException if the created member cannot be retrieved
    */
   public void addMember(AddMemberRequestDTO request) {
-    if (emailExists(request.email())) {
+    String email = request.email().toLowerCase(Locale.ROOT);
+
+    if (emailExists(email)) {
       throw new ConflictException(
           String.valueOf(ErrorDomain.MEMBER.createCode(ErrorAction.CREATE, 409)));
     }
@@ -139,7 +154,7 @@ public class MemberService {
     try {
       dbService.insert("members", member);
 
-      Map<String, Object> query = Map.of("selector", Map.of("email", request.email()), "limit", 1);
+      Map<String, Object> query = Map.of("selector", Map.of("email", email), "limit", 1);
       List<Member> members = dbService.findByQuery("members", query, Member.class);
 
       if (members.isEmpty()) {
@@ -158,8 +173,7 @@ public class MemberService {
 
       // Rollback
       try {
-        Map<String, Object> rollbackQuery =
-            Map.of("selector", Map.of("email", request.email()), "limit", 1);
+        Map<String, Object> rollbackQuery = Map.of("selector", Map.of("email", email), "limit", 1);
         List<Member> toDeleteList = dbService.findByQuery("members", rollbackQuery, Member.class);
 
         if (!toDeleteList.isEmpty()) {
@@ -244,21 +258,24 @@ public class MemberService {
     Member member = getMemberById(request.id(), ErrorAction.UPDATE);
     User user = getUserByMemberId(request.id(), ErrorAction.UPDATE);
 
-    boolean statusChanged = !Objects.equals(member.getStatus(), request.status());
+    MemberStatus newStatus = MemberStatus.fromString(request.status());
+    boolean statusChanged = member.getStatus() != newStatus;
 
     Member originalMember = member.toBuilder().build();
+
+    request = request.withNormalizedEmail();
 
     memberMapper.updateMemberFromDto(request, member);
     memberMapper.updateUserFromDto(request, user);
 
     member.setRev(request.rev());
 
-    if (request.status().equals("active")) {
+    if (newStatus == MemberStatus.ACTIVE) {
       user.setUserActive(true);
-      member.setStatus("active");
+      member.setStatus(MemberStatus.ACTIVE);
     } else {
       user.setUserActive(false);
-      member.setStatus("inactive");
+      member.setStatus(MemberStatus.INACTIVE);
     }
 
     String memberRev = dbService.update("members", member.getId(), member);
@@ -273,7 +290,7 @@ public class MemberService {
       throw ex;
     }
 
-    if (statusChanged && request.status().equals("active")) {
+    if (statusChanged && newStatus == MemberStatus.ACTIVE) {
       userService.resetPasswordUsingId(user.getId());
     }
 
@@ -306,9 +323,10 @@ public class MemberService {
     Member originalMember = member.toBuilder().build();
 
     member.setRev(_rev);
-    member.setStatus("active".equals(member.getStatus()) ? "inactive" : "active");
+    member.setStatus(
+        member.getStatus() == MemberStatus.ACTIVE ? MemberStatus.INACTIVE : MemberStatus.ACTIVE);
 
-    if (member.getStatus().equals("active")) {
+    if (member.getStatus() == MemberStatus.ACTIVE) {
       user.setUserActive(true);
       user.setChangePassword(true);
     } else {
@@ -326,13 +344,115 @@ public class MemberService {
       throw ex;
     }
 
-    if (member.getStatus().equals("active")) {
+    if (member.getStatus() == MemberStatus.ACTIVE) {
       userService.resetPasswordUsingMemberId(id);
     }
 
     sseService.sendRefresh("MEMBERS");
 
     return List.of(memberRev, userRev);
+  }
+
+  /**
+   * Retrieves all notable member dates for a given year.
+   *
+   * <p>Evaluates each member's birthdate, membership start date ({@code joined}), and wedding date
+   * ({@code marriedSince}) against the configured anniversary rules. Depending on the member's
+   * {@link MemberStatus}, different milestone sets apply for birthdays and honor anniversaries,
+   * while wedding anniversaries are status-independent.
+   *
+   * @param year the calendar year to evaluate dates for
+   * @return list of {@link MemberDateResponseDTO} entries for every matching date
+   * @throws BadRequestException if the year is less than 1
+   */
+  public List<MemberDateResponseDTO> getMemberDates(int year) {
+    if (year < 1) {
+      throw new BadRequestException(
+          String.valueOf(ErrorDomain.MEMBER.createCode(ErrorAction.READ_ALL, 400)));
+    }
+
+    Map<String, Object> memberQuery = getMemberQuery(year);
+    List<Member> members = dbService.findAllByQuery("members", memberQuery, Member.class);
+
+    List<MemberDateResponseDTO> dtos = new ArrayList<>();
+
+    for (Member member : members) {
+      String name = member.getName() + " " + member.getSurname();
+
+      Integer birthYear = parseYearSafely(member, "birthdate", member.getBirthdate());
+      if (birthYear != null && isBirthdayAnniversary(member.getStatus(), year - birthYear)) {
+        dtos.add(
+            new MemberDateResponseDTO(
+                member.getId(),
+                name,
+                MemberDateType.BIRTHDAY,
+                year - birthYear,
+                member.getBirthdate(),
+                member.getStatus()));
+      }
+
+      Integer joinedYear = parseYearSafely(member, "joined", member.getJoined());
+      if (joinedYear != null && isHonorAnniversary(member.getStatus(), year - joinedYear)) {
+        dtos.add(
+            new MemberDateResponseDTO(
+                member.getId(),
+                name,
+                MemberDateType.HONOR,
+                year - joinedYear,
+                member.getJoined(),
+                member.getStatus()));
+      }
+
+      Integer marriedYear =
+          Boolean.TRUE.equals(member.getIsMarried())
+              ? parseYearSafely(member, "marriedSince", member.getMarriedSince())
+              : null;
+      if (marriedYear != null && isWeddingAnniversary(year - marriedYear)) {
+        dtos.add(
+            new MemberDateResponseDTO(
+                member.getId(),
+                name,
+                MemberDateType.WEDDING,
+                year - marriedYear,
+                member.getMarriedSince(),
+                member.getStatus()));
+      }
+    }
+
+    return dtos;
+  }
+
+  /**
+   * Builds the CouchDB query used to load members relevant for a given year.
+   *
+   * <p>Selects members whose birthdate, wedding date, or membership start date is on or before the
+   * end of the requested year, and restricts the returned fields to those needed for date
+   * evaluation.
+   *
+   * @param year the calendar year to build the query for
+   * @return query map for {@link DbService#findAllByQuery}
+   */
+  private @NonNull Map<String, Object> getMemberQuery(int year) {
+    LocalDate endDate = LocalDate.of(year, 12, 31);
+
+    return Map.of(
+        "selector",
+        Map.of(
+            "$or",
+            List.of(
+                Map.of("birthdate", Map.of("$lte", endDate.toString())),
+                Map.of("isMarried", true, "marriedSince", Map.of("$lte", endDate.toString())),
+                Map.of("joined", Map.of("$lte", endDate.toString())))),
+        "fields",
+        List.of(
+            "_id",
+            "name",
+            "surname",
+            "birthdate",
+            "marriedSince",
+            "isMarried",
+            "joined",
+            "status"));
   }
 
   /**
@@ -358,12 +478,12 @@ public class MemberService {
     Member member = new Member();
     member.setName(request.name());
     member.setSurname(request.surname());
-    member.setEmail(request.email());
+    member.setEmail(request.email().toLowerCase(Locale.ROOT));
     member.setPhone(request.phone());
     member.setAddress(request.address());
     member.setVoice(request.voice());
     member.setRole(Role.fromString(request.role()));
-    member.setStatus(request.status());
+    member.setStatus(MemberStatus.fromString(request.status()));
     member.setBirthdate(request.birthdate());
     member.setJoined(request.joined());
     member.setIsMarried(request.isMarried());
@@ -424,5 +544,102 @@ public class MemberService {
     } catch (RuntimeException rollbackEx) {
       log.error("Failed to roll back member update", rollbackEx);
     }
+  }
+
+  /**
+   * Extracts the calendar year from a date string.
+   *
+   * <p>Supports plain years ({@code "1976"}), ISO-8601 instants
+   * ({@code "1976-05-10T00:00:00.000Z"}), and local dates ({@code "1976-05-10"}).
+   *
+   * @param date the date string to parse
+   * @return the four-digit year contained in the date
+   */
+  private int getYear(String date) {
+    String trimmed = date.trim();
+
+    if (trimmed.length() == 4) {
+      return Integer.parseInt(trimmed);
+    }
+
+    if (trimmed.contains("T")) {
+      return Instant.parse(trimmed).atZone(ZoneOffset.UTC).getYear();
+    }
+
+    return LocalDate.parse(trimmed).getYear();
+  }
+
+  /**
+   * Parses the year of a single member date field, isolating malformed values.
+   *
+   * <p>Returns {@code null} for absent dates without logging, and for unparseable values logs a
+   * warning containing the member id and field name so only that field is skipped.
+   *
+   * @param member the member owning the date field
+   * @param field name of the date field, used for logging
+   * @param date the raw date string, may be {@code null}
+   * @return the parsed year, or {@code null} if the date is absent or malformed
+   */
+  private Integer parseYearSafely(Member member, String field, String date) {
+    if (date == null) {
+      return null;
+    }
+
+    try {
+      return getYear(date);
+    } catch (RuntimeException ex) {
+      log.warn("Skipping malformed {} value '{}' for member {}", field, date, member.getId());
+      return null;
+    }
+  }
+
+  /**
+   * Checks whether a given age is a notable birthday.
+   *
+   * <p>Active members celebrate the configured milestone ages plus every tenth birthday from age
+   * {@value #BIRTHDAY_ANNIVERSARIES_FROM} onwards. Inactive members only celebrate the decade
+   * birthdays.
+   *
+   * @param status the member's status, determining the applicable milestone set
+   * @param age the age the member turns in the evaluated year
+   * @return {@code true} if the birthday is a notable anniversary
+   */
+  private boolean isBirthdayAnniversary(MemberStatus status, int age) {
+    Set<Integer> anniversaries =
+        status == MemberStatus.ACTIVE
+            ? ACTIVE_BIRTHDAY_ANNIVERSARIES
+            : PASSIVE_BIRTHDAY_ANNIVERSARIES;
+
+    return anniversaries.contains(age)
+        || (age >= BIRTHDAY_ANNIVERSARIES_FROM && age % BIRTHDAY_ANNIVERSARIES_INTERVAL == 0);
+  }
+
+  /**
+   * Checks whether a given number of years is a notable wedding anniversary.
+   *
+   * <p>Wedding anniversaries are status-independent and follow {@link #WEDDING_ANNIVERSARIES}.
+   *
+   * @param anniversary the number of years since the wedding
+   * @return {@code true} if the wedding anniversary is notable
+   */
+  private boolean isWeddingAnniversary(int anniversary) {
+    return WEDDING_ANNIVERSARIES.contains(anniversary);
+  }
+
+  /**
+   * Checks whether a given number of years is a notable honor anniversary.
+   *
+   * <p>Active and inactive members have different milestone sets ({@link
+   * #ACTIVE_HONOR_ANNIVERSARIES} and {@link #PASSIVE_HONOR_ANNIVERSARIES}).
+   *
+   * @param status the member's status, determining the applicable milestone set
+   * @param anniversary the number of years since the membership started
+   * @return {@code true} if the honor anniversary is notable
+   */
+  private boolean isHonorAnniversary(MemberStatus status, int anniversary) {
+    Set<Integer> anniversaries =
+        status == MemberStatus.ACTIVE ? ACTIVE_HONOR_ANNIVERSARIES : PASSIVE_HONOR_ANNIVERSARIES;
+
+    return anniversaries.contains(anniversary);
   }
 }

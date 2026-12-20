@@ -16,6 +16,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -141,6 +142,92 @@ class EventServiceTest {
             recurrence);
 
     assertThrows(BadRequestException.class, () -> eventService.addEvent(request));
+  }
+
+  @Test
+  void addEvent_MonthlyDateOutOfRange_ThrowsBadRequest() {
+    Event.Recurrence recurrence = new Event.Recurrence();
+    recurrence.setMonthlyKind("date");
+    recurrence.setDayOfMonth("32");
+    AddEventRequestDTO request =
+        new AddEventRequestDTO(
+            "New Event",
+            "rehearsal",
+            Instant.now().plusSeconds(3600).toString(),
+            LocalTime.of(18, 0),
+            "Hall",
+            "Description",
+            "upcoming",
+            "monthly",
+            recurrence);
+
+    assertThrows(BadRequestException.class, () -> eventService.addEvent(request));
+  }
+
+  @Test
+  void addEvent_MonthlyWeekdayOutOfRange_ThrowsBadRequest() {
+    Event.Recurrence recurrence = new Event.Recurrence();
+    recurrence.setMonthlyKind("weekday");
+    recurrence.setWeekDay("8");
+    recurrence.setOrdinal("2");
+    AddEventRequestDTO request =
+        new AddEventRequestDTO(
+            "New Event",
+            "rehearsal",
+            Instant.now().plusSeconds(3600).toString(),
+            LocalTime.of(18, 0),
+            "Hall",
+            "Description",
+            "upcoming",
+            "monthly",
+            recurrence);
+
+    assertThrows(BadRequestException.class, () -> eventService.addEvent(request));
+  }
+
+  @Test
+  void addEvent_MonthlyNonNumericRecurrence_ThrowsBadRequest() {
+    Event.Recurrence recurrence = new Event.Recurrence();
+    recurrence.setMonthlyKind("date");
+    recurrence.setDayOfMonth("abc");
+    AddEventRequestDTO request =
+        new AddEventRequestDTO(
+            "New Event",
+            "rehearsal",
+            Instant.now().plusSeconds(3600).toString(),
+            LocalTime.of(18, 0),
+            "Hall",
+            "Description",
+            "upcoming",
+            "monthly",
+            recurrence);
+
+    assertThrows(BadRequestException.class, () -> eventService.addEvent(request));
+  }
+
+  @Test
+  void addEvent_PaddedRecurrenceValues_NormalizedBeforePersist() {
+    Event.Recurrence recurrence = new Event.Recurrence();
+    recurrence.setMonthlyKind(" date ");
+    recurrence.setDayOfMonth(" 15 ");
+    AddEventRequestDTO request =
+        new AddEventRequestDTO(
+            "New Event",
+            "rehearsal",
+            Instant.now().plusSeconds(3600).toString(),
+            LocalTime.of(18, 0),
+            "Hall",
+            "Description",
+            "upcoming",
+            "monthly",
+            recurrence);
+
+    eventService.addEvent(request);
+
+    ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
+    verify(dbService).insert(eq("events"), captor.capture());
+    assertEquals("date", captor.getValue().getRecurrence().getMonthlyKind());
+    assertEquals("15", captor.getValue().getRecurrence().getDayOfMonth());
   }
 
   @Test

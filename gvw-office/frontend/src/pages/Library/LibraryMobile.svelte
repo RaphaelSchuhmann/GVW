@@ -13,7 +13,7 @@
     import Button from "../../components/Button.svelte";
     import Card from "../../components/Card.svelte";
     import Chip from "../../components/Chip.svelte";
-    import CategoryModal from "../../components/CategoryModal.svelte";
+    import CategoryModal from "../../components/Modals/CategoryModal.svelte";
     import Modal from "../../components/Modal.svelte";
     import Input from "../../components/Input.svelte";
     import Dropdown from "../../components/Dropdown.svelte";
@@ -30,7 +30,7 @@
     /**
      * Reference to the category modal.
      * Used to programmatically open the category dialog.
-     * @type {import("../../components/CategoryModal.svelte").default}
+     * @type {import("../../components/Modals/CategoryModal.svelte").default}
      */
     let categoryModal = null;
 

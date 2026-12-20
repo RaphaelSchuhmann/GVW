@@ -221,3 +221,32 @@ export async function apiUpdateMember(member) {
     const body = await parseBodySafe(resp);
     return { resp, body };
 }
+
+/**
+ * Fetches all membe dates for a given year.
+ *
+ * Sends a GET request to `/members/dates/{year}` endpoint with an Authorization header.
+ *
+ * @param {string} year - The year to get the member dates for
+ * @param {AbortSignal} [signal=null] - The abort signal from an AbortController.
+ *
+ * @returns {Promise<{ resp: Response | null, body: any | null }>}
+ * An object containing the raw fetch Response (`resp`) and the parsed
+ * JSON response body (`body`). Returns `{ resp: null, body: null }`
+ * if the request fails before a response is received.
+ *
+ * The response body may include complete member dates objects
+ *
+ * @example
+ * const { resp, body } = await apiGetMemberDates();
+ *
+ * if (resp?.ok) {
+ *   console.log("Dates: ", body);
+ * }
+ */
+export async function apiGetMemberDates(year, signal) {
+    const resp = await httpGet(`${apiUrl}/members/dates/${year}`, "", true, signal);
+    if (!resp) return { resp: null, body: null };
+    const body = await parseBodySafe(resp);
+    return { resp, body };
+}
