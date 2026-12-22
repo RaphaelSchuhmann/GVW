@@ -268,8 +268,7 @@ class MemberServiceTest {
 
   @Test
   void getMemberDates_NoMembers_ReturnsEmptyList() {
-    when(dbService.findAllByQuery(eq("members"), anyMap(), eq(Member.class)))
-        .thenReturn(List.of());
+    when(dbService.findAllByQuery(eq("members"), anyMap(), eq(Member.class))).thenReturn(List.of());
 
     assertTrue(memberService.getMemberDates(year).isEmpty());
   }

@@ -22,7 +22,6 @@ public class PDFGenerator {
     builder.run();
 
     log.debug("Pdf generation finished");
-
     return out;
   }
 }

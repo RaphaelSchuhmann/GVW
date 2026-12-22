@@ -14,11 +14,19 @@ import com.gvw.gvwbackend.model.helper.MemberDateType;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
+
+import com.gvw.gvwbackend.util.PDFGenerator;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
 
 /**
  * Service responsible for managing members and their linked user accounts.
@@ -37,7 +45,11 @@ public class MemberService {
   private final MemberMapper memberMapper;
   private final SseService sseService;
   private final UserService userService;
+  private final PDFGenerator pdfGenerator;
+  private final TemplateEngine templateEngine;
+
   private static final Logger log = LoggerFactory.getLogger(MemberService.class);
+  private static final DateTimeFormatter germanDateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(ZoneOffset.UTC);
 
   private static final Set<Integer> ACTIVE_BIRTHDAY_ANNIVERSARIES = Set.of(50, 60, 65);
   private static final Set<Integer> PASSIVE_BIRTHDAY_ANNIVERSARIES = Set.of();
@@ -46,6 +58,18 @@ public class MemberService {
   private static final Set<Integer> WEDDING_ANNIVERSARIES = Set.of(25, 50, 60);
   private static final int BIRTHDAY_ANNIVERSARIES_FROM = 70;
   private static final int BIRTHDAY_ANNIVERSARIES_INTERVAL = 10;
+
+  private static final Map<String, String> ROLE_MAP_I2D =
+      Map.of(
+          "admin", "Admin",
+          "secretary", "Schriftführer",
+          "board_member", "Vorstand",
+          "member", "Mitglied",
+          "conductor", "Chorleitung",
+          "librarian", "Notenwart");
+
+  private static final Map<String, String> STATUS_MAP_I2D =
+      Map.of("active", "Aktiv", "inactive", "Passiv");
 
   /**
    * Creates a new member service instance.
@@ -58,11 +82,15 @@ public class MemberService {
       DbService dbService,
       MemberMapper memberMapper,
       SseService sseService,
-      UserService userService) {
+      UserService userService,
+      PDFGenerator pdfGenerator,
+      TemplateEngine templateEngine) {
     this.dbService = dbService;
     this.memberMapper = memberMapper;
     this.sseService = sseService;
     this.userService = userService;
+    this.pdfGenerator = pdfGenerator;
+    this.templateEngine = templateEngine;
   }
 
   /**
@@ -455,6 +483,52 @@ public class MemberService {
             "status"));
   }
 
+  public ResponseEntity<StreamingResponseBody> getMemberPdf(String memberId) {
+    if (memberId == null || memberId.isBlank()) {
+      throw new BadRequestException(String.valueOf(ErrorDomain.MEMBER.createCode(ErrorAction.READ_ONE, 400)));
+    }
+
+    Member member = getMemberById(memberId, ErrorAction.READ_ONE);
+    String memberName = member.getName() + " " + member.getSurname();
+
+    Context context = getMemberPdfContext(memberName, member);
+    String htmlContent = templateEngine.process("memberPdf", context);
+
+    return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_TYPE, "application/pdf")
+            .header(
+                    HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + memberName + ".pdf\"")
+            .body(out -> pdfGenerator.generatePdf(htmlContent).writeTo(out));
+  }
+
+  private @NonNull Context getMemberPdfContext(String memberName, Member member) {
+    Instant birthdateInstant = Instant.parse(member.getBirthdate());
+    String birthdate = germanDateFormatter.format(birthdateInstant);
+
+    String marriedSince = "";
+    if (member.getIsMarried()) {
+      Instant marriedSinceInstant = Instant.parse(member.getMarriedSince());
+      marriedSince = germanDateFormatter.format(marriedSinceInstant);
+    }
+
+    Map<String, Object> variables = Map.of(
+            "name", memberName,
+            "address", member.getAddress(),
+            "birthdate", birthdate,
+            "married", member.getIsMarried() ? "Ja" : "Nein",
+            "weddingDate", marriedSince,
+            "email", member.getEmail(),
+            "phone", member.getPhone(),
+            "joined", parseYearSafely(member, "joined", member.getJoined()),
+            "status", STATUS_MAP_I2D.getOrDefault(member.getStatus().getValue(), member.getStatus().getValue()),
+            "role", ROLE_MAP_I2D.getOrDefault(member.getRole().getValue(), member.getRole().getValue())
+    );
+
+    Context context = new Context();
+    context.setVariables(variables);
+    return context;
+  }
+
   /**
    * Checks whether an email address is already associated with a user account.
    *
@@ -549,8 +623,8 @@ public class MemberService {
   /**
    * Extracts the calendar year from a date string.
    *
-   * <p>Supports plain years ({@code "1976"}), ISO-8601 instants
-   * ({@code "1976-05-10T00:00:00.000Z"}), and local dates ({@code "1976-05-10"}).
+   * <p>Supports plain years ({@code "1976"}), ISO-8601 instants ({@code
+   * "1976-05-10T00:00:00.000Z"}), and local dates ({@code "1976-05-10"}).
    *
    * @param date the date string to parse
    * @return the four-digit year contained in the date

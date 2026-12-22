@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+    <meta charset="UTF-8" />
+    <style>
+        * {
+            font-family: sans-serif;
+        }
+
+        body {
+            padding: 0 30px;
+        }
+
+        header {
+            width: 100%;
+            border-bottom: 4px solid #00CFD1;
+        }
+
+        .page-title {
+            font-size: 2em;
+            width: 100%;
+            text-align: center;
+            font-weight: bold;
+            margin: 1rem;
+        }
+
+        section {
+            margin-top: 40px;
+        }
+
+        .first-section {
+            margin-top: 60px;
+        }
+
+        .section-header {
+            font-size: 1.8rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .row-key {
+            font-size: 1.5rem;
+            padding-right: 30px;
+        }
+
+        .row-value {
+            font-size: 1.5rem;
+        }
+
+        td {
+            padding-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <p class="page-title">Mitgliederdaten von [(${name})]</p>
+    </header>
+
+    <section class="first-section">
+        <p class="section-header">Persönliche Daten</p>
+        <table>
+            <tr>
+                <td class="row-key">Name</td>
+                <td class="row-value" th:text="${name}">Max Mustermann</td>
+            </tr>
+            <tr>
+                <td class="row-key">Adresse</td>
+                <td class="row-value" th:text="${address}">Willersdorf 221 91352 Hallerndorf</td>
+            </tr>
+            <tr>
+                <td class="row-key">Geburtsdatum</td>
+                <td class="row-value" th:text="${birthdate}">01.01.2000</td>
+            </tr>
+            <tr>
+                <td class="row-key">Verheiratet</td>
+                <td class="row-value" th:text="${married}">Ja</td>
+            </tr>
+            <tr>
+                <td class="row-key">Hochzeitsdatum</td>
+                <td class="row-value" th:text="${weddingDate}">01.01.2020</td>
+            </tr>
+        </table>
+    </section>
+
+    <section>
+        <p class="section-header">Kontaktdaten</p>
+        <table>
+            <tr>
+                <td class="row-key">E-Mail</td>
+                <td class="row-value" th:text="${email}">example@mail.com</td>
+            </tr>
+            <tr>
+                <td class="row-key">Telefonnummer</td>
+                <td class="row-value" th:text="${phone}">01234 5678910</td>
+            </tr>
+        </table>
+    </section>
+
+    <section>
+        <p class="section-header">Mitgliedsdaten</p>
+        <table>
+            <tr>
+                <td class="row-key">Beitrittsjahr</td>
+                <td class="row-value" th:text="${joined}">2020</td>
+            </tr>
+            <tr>
+                <td class="row-key">Mitgliedsstatus</td>
+                <td class="row-value" th:text="${status}">Aktiv</td>
+            </tr>
+            <tr>
+                <td class="row-key">Rolle</td>
+                <td class="row-value" th:text="${role}">Schriftführer</td>
+            </tr>
+        </table>
+    </section>
+</body>
+</html>

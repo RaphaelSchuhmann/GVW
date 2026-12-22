@@ -1,7 +1,12 @@
 <script>
     import { push } from "svelte-spa-router";
     import { membersStore } from "../../stores/members.svelte";
-    import { voiceMapI2D, statusMapI2D, switchMemberStatus } from "../../services/membersService.svelte";
+    import {
+        voiceMapI2D,
+        statusMapI2D,
+        switchMemberStatus,
+        exportMemberAsPDF
+    } from "../../services/membersService.svelte";
     import { addToast } from "../../stores/toasts.svelte";
     import { viewport } from "../../stores/viewport.svelte";
     import { fetchAndSetRaw } from "../../services/filterService.svelte";
@@ -111,6 +116,23 @@
         await fetchAndSetRaw();
     }
 
+    async function handleMemberExport() {
+        if (!menu.data.activeId) return;
+
+        menu.data.open = false;
+        const member = membersStore.raw.find(item => item.id === menu.data.activeId);
+
+        // Note: it is fine that memberName might be null as it will be handled by the service function
+        let memberName = null;
+        if (member) {
+            memberName = `${member.name} ${member.surname}`;
+        }
+
+        await exportMemberAsPDF(memberName, menu.data.activeId);
+
+        menu.data.activeId = null;
+    }
+
     function handleMenuOpenFromBtn(e) {
         const memberId = e.currentTarget.dataset.id;
         menu.openFromButton(e, memberId);
@@ -161,6 +183,7 @@
         Bearbeiten
     </Button>
     <Button onclick={handleSwitchStatus} type="contextMenu">Status ändern</Button>
+    <Button onclick={handleMemberExport} type="contextMenu">PDF Export</Button>
     <Button onclick={startDeleteMember} type="contextMenu" fontColor="text-gv-delete">Löschen</Button>
 </ContextMenu>
 

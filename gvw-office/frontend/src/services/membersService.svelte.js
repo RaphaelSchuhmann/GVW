@@ -1,6 +1,6 @@
 import {
     apiAddMember, apiCheckMember,
-    apiDeleteMember, apiGetMemberDates,
+    apiDeleteMember, apiExportMemberAsPDF, apiGetMemberDates,
     apiResetMembersPassword,
     apiUpdateMember,
     apiUpdateMemberStatus
@@ -11,6 +11,8 @@ import { addToast } from "../stores/toasts.svelte";
 import { viewport } from "../stores/viewport.svelte";
 import { user } from "../stores/user.svelte.js";
 import { membersStore } from "../stores/members.svelte.js";
+import { extractFileNameFromContentDisposition } from "./fileService.svelte.js";
+import { triggerFileDownload } from "./utils.js";
 
 /**
  * Bidirectional mapping between internal voice identifiers and their
@@ -68,7 +70,8 @@ const isFetching = {
     updateMember: false,
     updateStatus: false,
     deleteMember: false,
-    resetPassword: false
+    resetPassword: false,
+    exportPdf: false,
 };
 
 /**
@@ -373,5 +376,36 @@ export async function getMemberDates(year) {
         if (currentGetEntriesRequest === controller) {
             currentGetEntriesRequest = null;
         }
+    }
+}
+
+export async function exportMemberAsPDF(memberName, id) {
+    if (isFetching.exportPdf) return;
+
+    isFetching.exportPdf = true;
+
+    try {
+        const { resp, body } = await apiExportMemberAsPDF(id);
+        const normalizedResponse = normalizeResponse(resp);
+
+        if (handleGlobalApiError(normalizedResponse)) return;
+
+        const contentDisposition = resp.headers.get("Content-Disposition");
+
+        let filename = extractFileNameFromContentDisposition(contentDisposition);
+
+        if (!filename.endsWith(".pdf")) {
+            filename = `${memberName}.pdf`;
+        }
+
+        triggerFileDownload(body, filename);
+
+        addToast({
+            title: "Export erfolgreich",
+            subTitle: viewport.isMobile ? "" : "Das exportierte Mitlgied wurde erfolgreich heruntergeladen.",
+            type: "success"
+        });
+    } finally {
+        isFetching.exportPdf = false;
     }
 }
