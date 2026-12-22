@@ -27,6 +27,7 @@
     import Textarea from "../../components/Textarea.svelte";
     import Spinner from "../../components/Spinner.svelte";
     import TimePicker from "../../components/TimePicker.svelte";
+    import ToolbarButton from "../../components/ToolbarButton.svelte";
 
     let {
         eventData,
@@ -219,15 +220,12 @@
         <div class="flex flex-col items-center gap-5 min-[1500px]:w-1/2 min-[1200px]:w-2/3 w-full mt-5">
             {#if viewport.width < 900 && !isEditing && (user.role === "board_member" || user.role === "admin")}
                 <div class="flex items-center gap-2 w-full">
-                    <Button type="delete"
-                            onclick={startDeletingEvent}>
-                        <span class="material-symbols-rounded mr-2">delete</span>
-                        Löschen
-                    </Button>
-                    <Button type="primary" onclick={startEditing}>
-                        <span class="material-symbols-rounded mr-2">person_edit</span>
-                        Bearbeiten
-                    </Button>
+                    <ToolbarButton type="primary" position="start" tooltip="Veranstaltung bearbeiten" onclick={startEditing}>
+                        <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">person_edit</span>
+                    </ToolbarButton>
+                    <ToolbarButton type="delete" position="end" tooltip="Veranstaltung löschen" onclick={startDeletingEvent}>
+                        <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">delete</span>
+                    </ToolbarButton >
                 </div>
             {/if}
 

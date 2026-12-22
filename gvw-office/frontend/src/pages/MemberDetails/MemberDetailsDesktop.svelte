@@ -19,7 +19,6 @@
     import { formatISODateString, getYearFromISOString } from "../../services/dateTimeUtils.js";
     import Checkbox from "../../components/Checkbox.svelte";
     import ToolbarButton from "../../components/ToolbarButton.svelte";
-    import { membersStore } from "../../stores/members.svelte.js";
 
     let {
         memberData,

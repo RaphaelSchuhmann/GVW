@@ -23,6 +23,7 @@
     import Spinner from "../../components/Spinner.svelte";
     import ChipPicker from "../../components/ChipPicker.svelte";
     import { libraryStore } from "../../stores/library.svelte.js";
+    import ToolbarButton from "../../components/ToolbarButton.svelte";
 
     let {
         scoreData = $bindable(),
@@ -254,20 +255,21 @@
         </PageHeader>
 
         <div class="flex flex-col items-center gap-5 min-[1500px]:w-1/2 min-[1200px]:w-2/3 w-full mt-5">
-            {#if viewport.width < 900 && !isEditing && (user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor")}
+            {#if !isEditing && (user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor")}
                 <div class="flex items-center gap-2 w-full">
-                    <Button type="delete" onclick={startDelete}>
-                        <span class="material-symbols-rounded mr-2">delete</span>
-                        Löschen
-                    </Button>
-                    <Button type="primary" onclick={startEditing}>
-                        <span class="material-symbols-rounded mr-2">person_edit</span>
-                        Bearbeiten
-                    </Button>
+                    <ToolbarButton type="primary" position="start" tooltip="Noteneintrag bearbeiten" onclick={startEditing}>
+                        <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">person_edit</span>
+                    </ToolbarButton>
+                    <ToolbarButton type="delete" position="center" tooltip="Noteneintrag löschen" onclick={startDelete}>
+                        <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">delete</span>
+                    </ToolbarButton >
+                    <ToolbarButton type="secondary" position="end" tooltip="Alle Dateien herunterladen" onclick={async () => await downloadScoreFiles(scoreData.id)}>
+                        <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">download</span>
+                    </ToolbarButton>
                 </div>
             {/if}
 
-            {#if viewport.width < 900 && !isEditing}
+            {#if !isEditing && !(user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor")}
                 <Button type="secondary" onclick={async () => await downloadScoreFiles(scoreData.id)}>
                     <span class="material-symbols-rounded mr-2">download</span>
                     Herunterladen
@@ -326,26 +328,6 @@
 
                 <FileSelector title="Noten" page="library"
                               bind:files={draft.files} allowEditing={true} />
-            {/if}
-
-            {#if viewport.width > 900 && !isEditing && (user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor")}
-                <div class="flex items-center gap-4 w-full">
-                    <Button type="delete" onclick={startDelete}>
-                        <span class="material-symbols-rounded mr-2">delete</span>
-                        Löschen
-                    </Button>
-                    <Button type="primary" onclick={startEditing}>
-                        <span class="material-symbols-rounded mr-2">person_edit</span>
-                        Bearbeiten
-                    </Button>
-                </div>
-            {/if}
-
-            {#if viewport.width > 900 && !isEditing}
-                <Button type="secondary" onclick={async () => await downloadScoreFiles(scoreData.id)}>
-                    <span class="material-symbols-rounded mr-2">download</span>
-                    Herunterladen
-                </Button>
             {/if}
 
             {#if isEditing}
