@@ -7,8 +7,7 @@ import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.model.*;
 import com.gvw.gvwbackend.model.helper.TextDocumentSearchResult;
 import java.util.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -21,13 +20,13 @@ import org.springframework.web.multipart.MultipartFile;
  * <p>Articles use the text editor infrastructure for storing rich content blocks and managing
  * uploaded assets.
  */
+@Slf4j
 @Service
 public class HelpCenterService {
   private final DbService dbService;
   private final SseService sseService;
   private final AppSettingsService appSettingsService;
   private final TextEditorService editorService;
-  private static final Logger log = LoggerFactory.getLogger(HelpCenterService.class);
 
   public HelpCenterService(
       DbService dbService,

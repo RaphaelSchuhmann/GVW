@@ -6,8 +6,7 @@ import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.model.AppSettings;
 import com.gvw.gvwbackend.model.HelpCenterCategory;
 import java.util.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,9 +28,9 @@ import org.springframework.stereotype.Service;
  * <p>Changes made through this service should trigger an SSE refresh event so connected clients can
  * update their local state.
  */
+@Slf4j
 @Service
 public class AppSettingsService {
-  private static final Logger log = LoggerFactory.getLogger(AppSettingsService.class);
   private final DbService dbService;
   private final SseService sseService;
 

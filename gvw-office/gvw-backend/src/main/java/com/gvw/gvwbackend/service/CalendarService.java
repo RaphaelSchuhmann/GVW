@@ -13,8 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 record EventRecurrence(String monthlyKind, String dayOfMonth, String weekDay, String ordinal) {}
@@ -29,10 +28,10 @@ record EventEntry(
 record MemberEntry(
     String name, String surname, String birthdate, String marriedSince, boolean isMarried) {}
 
+@Slf4j
 @Service
 public class CalendarService {
   private final DbService dbService;
-  private static final Logger log = LoggerFactory.getLogger(CalendarService.class);
 
   public CalendarService(DbService dbService) {
     this.dbService = dbService;

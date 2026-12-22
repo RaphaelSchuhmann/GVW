@@ -9,13 +9,17 @@ import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.model.File;
 import com.gvw.gvwbackend.model.Score;
 import com.gvw.gvwbackend.util.FileUtils;
+import com.gvw.gvwbackend.util.PDFGenerator;
 import java.util.*;
 import lombok.Getter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+import org.thymeleaf.TemplateEngine;
 
 /**
  * Service responsible for managing the score library.
@@ -23,21 +27,32 @@ import org.springframework.web.multipart.MultipartFile;
  * <p>Handles score CRUD operations, file storage, ZIP streaming, duplicate detection, and
  * synchronization notifications via SSE.
  */
+@Slf4j
 @Getter
 @Service
 public class LibraryService {
-  private static final Logger log = LoggerFactory.getLogger(LibraryService.class);
   private final DbService dbService;
   private final SseService sseService;
   private final FileUtils fileUtils;
+  private final PDFGenerator pdfGenerator;
+  private final TemplateEngine templateEngine;
+
+  private final List<String> majorPDFSections = List.of("Männerchor", "Gemischterchor");
 
   @Value("${scores.directory:./api-data/scores}")
   private String scoresDir;
 
-  public LibraryService(DbService dbService, SseService sseService, FileUtils fileUtils) {
+  public LibraryService(
+      DbService dbService,
+      SseService sseService,
+      FileUtils fileUtils,
+      PDFGenerator pdfGenerator,
+      TemplateEngine templateEngine) {
     this.dbService = dbService;
     this.sseService = sseService;
     this.fileUtils = fileUtils;
+    this.templateEngine = templateEngine;
+    this.pdfGenerator = pdfGenerator;
   }
 
   /**
@@ -273,6 +288,16 @@ public class LibraryService {
       throw new RuntimeException(
           String.valueOf(ErrorDomain.LIBRARY.createCode(ErrorAction.UPDATE, 500)), e);
     }
+  }
+
+  public ResponseEntity<StreamingResponseBody> exportLibraryAsPDF() {
+
+    String htmlContent = "";
+
+    return ResponseEntity.ok()
+        .header(HttpHeaders.CONTENT_TYPE, "application/pdf")
+        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Notenbibliothek.pdf\"")
+        .body(out -> pdfGenerator.generatePdf(htmlContent).writeTo(out));
   }
 
   /**

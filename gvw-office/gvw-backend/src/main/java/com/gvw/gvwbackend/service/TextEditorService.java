@@ -18,9 +18,8 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -41,10 +40,10 @@ import org.springframework.web.multipart.MultipartFile;
  * <p>Files are stored on the local filesystem and validated before being persisted. External URL
  * requests are restricted to prevent access to local or private network addresses.
  */
+@Slf4j
 @Getter
 @Service
 public class TextEditorService {
-  private static final Logger log = LoggerFactory.getLogger(TextEditorService.class);
   private final FileUtils fileUtils;
 
   @Value("${editor.directory:./api-data/editor-assets}")

@@ -12,8 +12,7 @@ import com.gvw.gvwbackend.model.Event;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,12 +24,12 @@ import org.springframework.stereotype.Service;
  * <p>This service also handles automatic status updates for expired single events when retrieving
  * the event list.
  */
+@Slf4j
 @Service
 public class EventService {
   private final DbService dbService;
   private final EventMapper eventMapper;
   private final SseService sseService;
-  private static final Logger log = LoggerFactory.getLogger(EventService.class);
 
   public EventService(DbService dbService, EventMapper eventMapper, SseService sseService) {
     this.dbService = dbService;

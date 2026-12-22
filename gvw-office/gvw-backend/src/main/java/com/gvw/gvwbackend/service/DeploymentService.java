@@ -23,14 +23,14 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
  * Service class handling business logic for deployments and their associated migrations, including
  * validation, database persistence, and SSE notification triggers.
  */
+@Slf4j
 @Service
 public class DeploymentService {
   private final DbService dbService;
@@ -42,7 +42,6 @@ public class DeploymentService {
   private final HttpUtil httpUtil;
   private final AppSettingsService appSettingsService;
   private final MaintenanceState maintenanceState;
-  private static final Logger log = LoggerFactory.getLogger(DeploymentService.class);
 
   private static final int DEPLOYMENT_SUCCESSFUL_CODE = 1 << 22;
   private static final Set<DeploymentStatus> ALLOWED_UPDATE_STATUSES =

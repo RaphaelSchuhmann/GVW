@@ -8,8 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -18,11 +17,11 @@ import tools.jackson.databind.JsonNode;
  * Utility component responsible for validating deployment timing rules, checking for schedule
  * overlaps, and verifying GitHub commit hashes via the GitHub REST API.
  */
+@Slf4j
 @Component
 public class DeploymentValidator {
   private final Clock clock;
   private final HttpUtil httpUtil;
-  private static final Logger log = LoggerFactory.getLogger(DeploymentValidator.class);
 
   private static final String REPO_API = "https://api.github.com/repos/raphaelschuhmann/gvw";
 

@@ -11,16 +11,14 @@ import com.gvw.gvwbackend.model.MemberStatus;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.helper.MemberDateType;
+import com.gvw.gvwbackend.util.PDFGenerator;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-
-import com.gvw.gvwbackend.util.PDFGenerator;
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -39,6 +37,7 @@ import org.thymeleaf.context.Context;
  * MailService} for account notifications, and {@link SseService} for broadcasting real-time
  * updates.
  */
+@Slf4j
 @Service
 public class MemberService {
   private final DbService dbService;
@@ -48,8 +47,8 @@ public class MemberService {
   private final PDFGenerator pdfGenerator;
   private final TemplateEngine templateEngine;
 
-  private static final Logger log = LoggerFactory.getLogger(MemberService.class);
-  private static final DateTimeFormatter germanDateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(ZoneOffset.UTC);
+  private static final DateTimeFormatter germanDateFormatter =
+      DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(ZoneOffset.UTC);
 
   private static final Set<Integer> ACTIVE_BIRTHDAY_ANNIVERSARIES = Set.of(50, 60, 65);
   private static final Set<Integer> PASSIVE_BIRTHDAY_ANNIVERSARIES = Set.of();
@@ -485,20 +484,20 @@ public class MemberService {
 
   public ResponseEntity<StreamingResponseBody> getMemberPdf(String memberId) {
     if (memberId == null || memberId.isBlank()) {
-      throw new BadRequestException(String.valueOf(ErrorDomain.MEMBER.createCode(ErrorAction.READ_ONE, 400)));
+      throw new BadRequestException(
+          String.valueOf(ErrorDomain.MEMBER.createCode(ErrorAction.READ_ONE, 400)));
     }
 
     Member member = getMemberById(memberId, ErrorAction.READ_ONE);
     String memberName = member.getName() + " " + member.getSurname();
 
     Context context = getMemberPdfContext(memberName, member);
-    String htmlContent = templateEngine.process("memberPdf", context);
+    String htmlContent = templateEngine.process("pdf/member/memberPdf", context);
 
     return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_TYPE, "application/pdf")
-            .header(
-                    HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + memberName + ".pdf\"")
-            .body(out -> pdfGenerator.generatePdf(htmlContent).writeTo(out));
+        .header(HttpHeaders.CONTENT_TYPE, "application/pdf")
+        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + memberName + ".pdf\"")
+        .body(out -> pdfGenerator.generatePdf(htmlContent).writeTo(out));
   }
 
   private @NonNull Context getMemberPdfContext(String memberName, Member member) {
@@ -511,7 +510,8 @@ public class MemberService {
       marriedSince = germanDateFormatter.format(marriedSinceInstant);
     }
 
-    Map<String, Object> variables = Map.of(
+    Map<String, Object> variables =
+        Map.of(
             "name", memberName,
             "address", member.getAddress(),
             "birthdate", birthdate,
@@ -520,9 +520,12 @@ public class MemberService {
             "email", member.getEmail(),
             "phone", member.getPhone(),
             "joined", parseYearSafely(member, "joined", member.getJoined()),
-            "status", STATUS_MAP_I2D.getOrDefault(member.getStatus().getValue(), member.getStatus().getValue()),
-            "role", ROLE_MAP_I2D.getOrDefault(member.getRole().getValue(), member.getRole().getValue())
-    );
+            "status",
+                STATUS_MAP_I2D.getOrDefault(
+                    member.getStatus().getValue(), member.getStatus().getValue()),
+            "role",
+                ROLE_MAP_I2D.getOrDefault(
+                    member.getRole().getValue(), member.getRole().getValue()));
 
     Context context = new Context();
     context.setVariables(variables);

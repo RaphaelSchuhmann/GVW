@@ -5,8 +5,7 @@ import com.gvw.gvwbackend.state.MaintenanceState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -17,6 +16,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * <p>Maintains active client connections, sends real-time update events, and removes disconnected
  * clients automatically. Also sends periodic heartbeat events to keep SSE connections alive.
  */
+@Slf4j
 @Service
 public class SseService {
   /** Thread-safe collection of currently connected SSE clients. */
@@ -24,7 +24,6 @@ public class SseService {
 
   private final Object emitterLock = new Object();
 
-  private static final Logger log = LoggerFactory.getLogger(SseService.class);
   private final MaintenanceState maintenanceState;
 
   /**
