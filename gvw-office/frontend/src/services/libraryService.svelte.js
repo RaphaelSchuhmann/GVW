@@ -416,6 +416,18 @@ export async function updateScore(score) {
     }
 }
 
+/**
+ * Exports the entire library as a PDF file and triggers a browser download.
+ *
+ * Features:
+ * - Prevents duplicate requests using `isFetching.exportPdf`
+ * - Handles global API errors
+ * - Derives the filename from the `Content-Disposition` header,
+ *   falling back to `"Notenbibliothek.pdf"`
+ * - Displays success/error toasts
+ *
+ * @returns {Promise<void>}
+ */
 export async function exportLibraryAsPDF() {
     if (isFetching.exportPdf) return;
 

@@ -379,6 +379,20 @@ export async function getMemberDates(year) {
     }
 }
 
+/**
+ * Exports a member's data as a PDF file and triggers a browser download.
+ *
+ * Features:
+ * - Prevents duplicate requests using `isFetching.exportPdf`
+ * - Handles global API errors
+ * - Derives the filename from the `Content-Disposition` header,
+ *   falling back to `{memberName}.pdf`
+ * - Displays success/error toasts
+ *
+ * @param {string} memberName - Name of the member, used as fallback filename
+ * @param {string} id - ID of the member to export
+ * @returns {Promise<void>}
+ */
 export async function exportMemberAsPDF(memberName, id) {
     if (isFetching.exportPdf) return;
 

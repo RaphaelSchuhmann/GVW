@@ -76,6 +76,9 @@ public class MemberService {
    * @param dbService service used for database operations
    * @param memberMapper mapper used for updating member and user entities
    * @param sseService service used for broadcasting member changes
+   * @param userService service used for linked user account operations
+   * @param pdfGenerator generator used for PDF exports
+   * @param templateEngine template engine used for PDF HTML rendering
    */
   public MemberService(
       DbService dbService,
@@ -482,6 +485,14 @@ public class MemberService {
             "status"));
   }
 
+  /**
+   * Generates a PDF document for a member.
+   *
+   * @param memberId identifier of the member
+   * @return PDF response containing the member document
+   * @throws BadRequestException if the identifier is invalid
+   * @throws NotFoundException if the member does not exist
+   */
   public ResponseEntity<StreamingResponseBody> getMemberPdf(String memberId) {
     if (memberId == null || memberId.isBlank()) {
       throw new BadRequestException(
@@ -500,6 +511,13 @@ public class MemberService {
         .body(out -> pdfGenerator.generatePdf(htmlContent).writeTo(out));
   }
 
+  /**
+   * Builds the Thymeleaf context used to render the member PDF template.
+   *
+   * @param memberName display name of the member
+   * @param member member entity containing PDF data
+   * @return template context populated with member variables
+   */
   private @NonNull Context getMemberPdfContext(String memberName, Member member) {
     Instant birthdateInstant = Instant.parse(member.getBirthdate());
     String birthdate = germanDateFormatter.format(birthdateInstant);

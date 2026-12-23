@@ -51,6 +51,16 @@ public class LibraryService {
   @Value("${scores.directory:./api-data/scores}")
   private String scoresDir;
 
+  /**
+   * Creates a new library service instance.
+   *
+   * @param dbService service used for database operations
+   * @param sseService service used for broadcasting library changes
+   * @param fileUtils utility used for score file operations
+   * @param pdfGenerator generator used for PDF exports
+   * @param templateEngine template engine used for PDF HTML rendering
+   * @param appSettingsService service used for application settings
+   */
   public LibraryService(
       DbService dbService,
       SseService sseService,
@@ -302,6 +312,14 @@ public class LibraryService {
     }
   }
 
+  /**
+   * Exports the complete score library as a PDF document.
+   *
+   * <p>Builds a German-language HTML template from all scores, grouped into male and mixed choir
+   * sections, and streams the rendered PDF as an attachment.
+   *
+   * @return PDF response containing the library export
+   */
   public ResponseEntity<StreamingResponseBody> exportLibraryAsPDF() {
     List<Score> scores = dbService.findAll("library", Score.class);
 
@@ -315,6 +333,12 @@ public class LibraryService {
         .body(out -> pdfGenerator.generatePdf(htmlContent).writeTo(out));
   }
 
+  /**
+   * Builds the hierarchical library data used by the PDF template.
+   *
+   * @param scores scores to include in the export
+   * @return library data grouped into choir sections and score ID subsections
+   */
   private LibraryData generateLibraryDataForPDF(List<Score> scores) {
     AppSettings appSettings =
         appSettingsService.appSettings(ErrorAction.READ_ALL, ErrorResource.LIBRARY_CATEGORY);
@@ -394,12 +418,19 @@ public class LibraryService {
     return result != null && !result.isEmpty();
   }
 
+  /** Creates a German collator used for locale-aware sorting. */
   private static Collator createGermanCollator() {
     Collator collator = Collator.getInstance(Locale.GERMANY);
     collator.setStrength(Collator.SECONDARY);
     return collator;
   }
 
+  /**
+   * Derives the PDF subsection key from a score identifier.
+   *
+   * @param scoreId score identifier
+   * @return uppercase first character of the score ID, or {@code "#"} if blank
+   */
   private String getPdfSubSectionKey(String scoreId) {
     if (scoreId == null || scoreId.isBlank()) {
       return "#";
@@ -408,6 +439,12 @@ public class LibraryService {
     return scoreId.trim().substring(0, 1).toUpperCase(Locale.GERMANY);
   }
 
+  /**
+   * Groups sorted score entries into subsections keyed by score ID prefix.
+   *
+   * @param sortedEntries score entries sorted by score ID
+   * @return subsections ordered by German collation
+   */
   private List<LibrarySubSection> toSubSections(List<ScoreEntry> sortedEntries) {
     Map<String, List<ScoreEntry>> grouped = new TreeMap<>(germanCollator);
 
