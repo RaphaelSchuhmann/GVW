@@ -1,6 +1,6 @@
 import {
     apiAddMember, apiCheckMember,
-    apiDeleteMember, apiGetMemberDates,
+    apiDeleteMember, apiExportMemberAsPDF, apiGetMemberDates,
     apiResetMembersPassword,
     apiUpdateMember,
     apiUpdateMemberStatus
@@ -11,6 +11,8 @@ import { addToast } from "../stores/toasts.svelte";
 import { viewport } from "../stores/viewport.svelte";
 import { user } from "../stores/user.svelte.js";
 import { membersStore } from "../stores/members.svelte.js";
+import { extractFileNameFromContentDisposition } from "./fileService.svelte.js";
+import { triggerFileDownload } from "./utils.js";
 
 /**
  * Bidirectional mapping between internal voice identifiers and their
@@ -68,8 +70,17 @@ const isFetching = {
     updateMember: false,
     updateStatus: false,
     deleteMember: false,
-    resetPassword: false
+    resetPassword: false,
 };
+
+/**
+ * IDs of members whose PDF export is currently in progress.
+ * Used to suppress duplicate exports for the same member
+ * while allowing exports for different members to proceed.
+ *
+ * @type {Set<string>}
+ */
+const pendingExports = new Set();
 
 /**
  * AbortController for the currently running `getMemberDates` request.
@@ -373,5 +384,57 @@ export async function getMemberDates(year) {
         if (currentGetEntriesRequest === controller) {
             currentGetEntriesRequest = null;
         }
+    }
+}
+
+/**
+ * Exports a member's data as a PDF file and triggers a browser download.
+ *
+ * Features:
+ * - Prevents duplicate requests for the same member via `pendingExports`
+ * - Handles global API errors
+ * - Derives the filename from the `Content-Disposition` header,
+ *   falling back to `{memberName}.pdf`
+ * - Displays success/error toasts
+ *
+ * @param {string} memberName - Name of the member, used as fallback filename
+ * @param {string} id - ID of the member to export
+ * @returns {Promise<void>}
+ */
+export async function exportMemberAsPDF(memberName, id) {
+    if (pendingExports.has(id)) return;
+
+    pendingExports.add(id);
+
+    try {
+        const { resp, body } = await apiExportMemberAsPDF(id);
+        const normalizedResponse = normalizeResponse(resp);
+
+        if (handleGlobalApiError(normalizedResponse)) return;
+
+        const contentDisposition = resp.headers.get("Content-Disposition");
+
+        let filename = extractFileNameFromContentDisposition(contentDisposition);
+
+        if (!filename.endsWith(".pdf")) {
+            filename = `${memberName}.pdf`;
+        }
+
+        triggerFileDownload(body, filename);
+
+        addToast({
+            title: "Export erfolgreich",
+            subTitle: viewport.isMobile ? "" : "Das exportierte Mitlgied wurde erfolgreich heruntergeladen.",
+            type: "success"
+        });
+    } catch (e) {
+        console.error("Error while downloading member pdf", e);
+        addToast({
+            title: "Download fehlgeschlagen",
+            subTitle: viewport.isMobile ? "" : "Beim downloaded der PDF ist ein Fehler aufgetreten.",
+            type: "error"
+        });
+    } finally {
+        pendingExports.delete(id);
     }
 }

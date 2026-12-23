@@ -1,6 +1,6 @@
 <script>
     import { route } from "../../services/utils.js";
-    import { resetMemberPassword, updateMember } from "../../services/membersService.svelte";
+    import { exportMemberAsPDF, resetMemberPassword, updateMember } from "../../services/membersService.svelte";
     import { viewport } from "../../stores/viewport.svelte";
     import { statusMapI2D, statusMapD2I, voiceMapI2D, voiceMapD2I } from "../../services/membersService.svelte";
     import { roleMapI2D, roleMapD2I } from "../../services/userService.svelte";
@@ -18,6 +18,7 @@
     import Spinner from "../../components/Spinner.svelte";
     import { formatISODateString, getYearFromISOString } from "../../services/dateTimeUtils.js";
     import Checkbox from "../../components/Checkbox.svelte";
+    import ToolbarButton from "../../components/ToolbarButton.svelte";
 
     let {
         memberData,
@@ -129,6 +130,11 @@
         await route("/members");
     }
 
+    async function handleMemberExport() {
+        let memberName = memberData.name + " " + memberData.surname;
+        await exportMemberAsPDF(memberName, memberData.id);
+    }
+
     // ==================
     // MODAL REFERENCES
     // ==================
@@ -217,21 +223,20 @@
 
         <div class="flex-1 min-h-0 overflow-y-auto w-full">
             <div class="flex flex-col items-center gap-5 min-[1500px]:w-1/2 min-[1200px]:w-2/3 w-full mt-5 pl-1">
-                {#if viewport.width < 900 && !isEditing}
+                {#if !isEditing}
                     <div class="flex items-center gap-2 w-full">
-                        <Button type="delete" onclick={startDelete}>
-                            <span class="material-symbols-rounded mr-2">delete</span>
-                            Löschen
-                        </Button>
-                        <Button type="primary" onclick={startEditing}>
-                            <span class="material-symbols-rounded mr-2">person_edit</span>
-                            Bearbeiten
-                        </Button>
-                    </div>
-                    <div class="flex items-center w-full">
-                        <Button type="secondary" onclick={async () => await resetMemberPassword(memberData.id)}>Passwort
-                            Zurücksetzten
-                        </Button>
+                        <ToolbarButton type="primary" position="start" tooltip="Mitglied bearbeiten" onclick={startEditing}>
+                            <span class="material-symbols-rounded text-icon-dt-5">person_edit</span>
+                        </ToolbarButton>
+                        <ToolbarButton type="delete" position="center" tooltip="Mitglied löschen" onclick={startDelete}>
+                            <span class="material-symbols-rounded text-icon-dt-5">delete</span>
+                        </ToolbarButton >
+                        <ToolbarButton type="secondary" position="center" tooltip="Passwort des Mitglieds zurücksetzen" onclick={async () => await resetMemberPassword(memberData.id)}>
+                            <span class="material-symbols-rounded text-icon-dt-5">lock_reset</span>
+                        </ToolbarButton>
+                        <ToolbarButton type="secondary" position="end" tooltip="Mitglied als PDF exportieren" onclick={async () => await handleMemberExport()}>
+                            <span class="material-symbols-rounded text-icon-dt-5">picture_as_pdf</span>
+                        </ToolbarButton>
                     </div>
                 {/if}
 
@@ -317,26 +322,8 @@
                     </div>
                 {/if}
 
-                {#if viewport.width > 900 && !isEditing}
-                    <div class="flex items-center gap-4 w-full">
-                        <Button type="delete" onclick={startDelete}>
-                            <span class="material-symbols-rounded mr-2">delete</span>
-                            Löschen
-                        </Button>
-                        <Button type="primary" onclick={startEditing}>
-                            <span class="material-symbols-rounded mr-2">person_edit</span>
-                            Bearbeiten
-                        </Button>
-                    </div>
-                    <div class="flex items-center w-full">
-                        <Button type="secondary" onclick={async () => await resetMemberPassword(memberData.id)}>Passwort
-                            Zurücksetzten
-                        </Button>
-                    </div>
-                {/if}
-
-                {#if viewport.width > 900 && isEditing}
-                    <div class="flex items-center w-full gap-2">
+                {#if isEditing}
+                    <div class="flex max-[900px]:flex-col items-center w-full gap-2">
                         <Button type="secondary" onclick={cancelEditing} isCancel={true}>Abbrechen</Button>
                         <Button type="primary" disabled={!hasChanges || isSubmitting}
                                 onclick={async () => await updateMemberData()}>

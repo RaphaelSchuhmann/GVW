@@ -129,7 +129,10 @@ class BugReportServiceTest {
     verify(dbService).insert(eq("bug_reports"), any(BugReport.class));
     verify(mailService)
         .sendMail(
-            eq("admin@example.com"), eq("GVW-Office: Neuer Bug gemeldet"), eq("newBug"), anyMap());
+            eq("admin@example.com"),
+            eq("GVW-Office: Neuer Bug gemeldet"),
+            eq("mail/newBug"),
+            anyMap());
     verify(sseService).sendRefresh("BUG");
   }
 
@@ -166,10 +169,16 @@ class BugReportServiceTest {
 
     verify(mailService)
         .sendMail(
-            eq("admin@example.com"), eq("GVW-Office: Neuer Bug gemeldet"), eq("newBug"), anyMap());
+            eq("admin@example.com"),
+            eq("GVW-Office: Neuer Bug gemeldet"),
+            eq("mail/newBug"),
+            anyMap());
     verify(mailService)
         .sendMail(
-            eq("admin2@example.com"), eq("GVW-Office: Neuer Bug gemeldet"), eq("newBug"), anyMap());
+            eq("admin2@example.com"),
+            eq("GVW-Office: Neuer Bug gemeldet"),
+            eq("mail/newBug"),
+            anyMap());
     verify(sseService).sendRefresh("BUG");
   }
 
@@ -193,7 +202,10 @@ class BugReportServiceTest {
 
     verify(mailService)
         .sendMail(
-            eq("admin2@example.com"), eq("GVW-Office: Neuer Bug gemeldet"), eq("newBug"), anyMap());
+            eq("admin2@example.com"),
+            eq("GVW-Office: Neuer Bug gemeldet"),
+            eq("mail/newBug"),
+            anyMap());
     verify(sseService).sendRefresh("BUG");
   }
 

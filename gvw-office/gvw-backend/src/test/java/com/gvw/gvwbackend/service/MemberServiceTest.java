@@ -17,15 +17,24 @@ import com.gvw.gvwbackend.model.MemberStatus;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.helper.MemberDateType;
+import com.gvw.gvwbackend.util.PDFGenerator;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
 
 @ExtendWith(MockitoExtension.class)
 class MemberServiceTest {
@@ -37,6 +46,10 @@ class MemberServiceTest {
   @Mock private SseService sseService;
 
   @Mock private UserService userService;
+
+  @Mock private PDFGenerator pdfGenerator;
+
+  @Mock private TemplateEngine templateEngine;
 
   @InjectMocks private MemberService memberService;
 
@@ -268,8 +281,7 @@ class MemberServiceTest {
 
   @Test
   void getMemberDates_NoMembers_ReturnsEmptyList() {
-    when(dbService.findAllByQuery(eq("members"), anyMap(), eq(Member.class)))
-        .thenReturn(List.of());
+    when(dbService.findAllByQuery(eq("members"), anyMap(), eq(Member.class))).thenReturn(List.of());
 
     assertTrue(memberService.getMemberDates(year).isEmpty());
   }
@@ -496,6 +508,124 @@ class MemberServiceTest {
 
     assertEquals(1, result.size());
     assertEquals(MemberDateType.HONOR, result.getFirst().type());
+  }
+
+  @Test
+  void getMemberPdf_Success_ReturnsPdfAndBuildsContext() throws IOException {
+    member.setBirthdate("1990-01-01T00:00:00.000Z");
+    member.setJoined("2020");
+    member.setIsMarried(true);
+    member.setMarriedSince("2000-06-15T00:00:00.000Z");
+    member.setRole(Role.SECRETARY);
+
+    when(dbService.findById("members", "member-1", Member.class)).thenReturn(member);
+    when(templateEngine.process(eq("pdf/member/memberPdf"), any(Context.class)))
+        .thenReturn("<html>member</html>");
+
+    ByteArrayOutputStream pdfOutput = new ByteArrayOutputStream();
+    pdfOutput.write(new byte[] {'%', 'P', 'D', 'F'});
+    when(pdfGenerator.generatePdf("<html>member</html>")).thenReturn(pdfOutput);
+
+    ResponseEntity<StreamingResponseBody> response = memberService.getMemberPdf("member-1");
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertEquals("application/pdf", response.getHeaders().getFirst("Content-Type"));
+    assertEquals(
+        "attachment; filename=\"=?UTF-8?Q?John_Doe.pdf?=\"; filename*=UTF-8''John%20Doe.pdf",
+        response.getHeaders().getFirst("Content-Disposition"));
+
+    ByteArrayOutputStream responseBody = new ByteArrayOutputStream();
+    response.getBody().writeTo(responseBody);
+    assertArrayEquals(pdfOutput.toByteArray(), responseBody.toByteArray());
+    verify(pdfGenerator).generatePdf("<html>member</html>");
+
+    ArgumentCaptor<Context> contextCaptor = ArgumentCaptor.forClass(Context.class);
+    verify(templateEngine).process(eq("pdf/member/memberPdf"), contextCaptor.capture());
+
+    Context context = contextCaptor.getValue();
+    assertEquals("John Doe", context.getVariable("name"));
+    assertEquals("123 Street", context.getVariable("address"));
+    assertEquals("01.01.1990", context.getVariable("birthdate"));
+    assertEquals("Ja", context.getVariable("married"));
+    assertEquals("15.06.2000", context.getVariable("weddingDate"));
+    assertEquals("john@example.com", context.getVariable("email"));
+    assertEquals("123456789", context.getVariable("phone"));
+    assertEquals(2020, context.getVariable("joined"));
+    assertEquals("Aktiv", context.getVariable("status"));
+    assertEquals("Schriftführer", context.getVariable("role"));
+  }
+
+  @Test
+  void getMemberPdf_UnmarriedMember_ReturnsNeinAndEmptyWeddingDate() throws IOException {
+    member.setBirthdate("1990-01-01T00:00:00.000Z");
+    member.setIsMarried(false);
+    member.setMarriedSince(null);
+
+    when(dbService.findById("members", "member-1", Member.class)).thenReturn(member);
+    when(templateEngine.process(eq("pdf/member/memberPdf"), any(Context.class)))
+        .thenReturn("<html>member</html>");
+    when(pdfGenerator.generatePdf("<html>member</html>")).thenReturn(new ByteArrayOutputStream());
+
+    ResponseEntity<StreamingResponseBody> response = memberService.getMemberPdf("member-1");
+    assertNotNull(response.getBody());
+    response.getBody().writeTo(new ByteArrayOutputStream());
+
+    ArgumentCaptor<Context> contextCaptor = ArgumentCaptor.forClass(Context.class);
+    verify(templateEngine).process(eq("pdf/member/memberPdf"), contextCaptor.capture());
+
+    Context context = contextCaptor.getValue();
+    assertEquals("Nein", context.getVariable("married"));
+    assertEquals("", context.getVariable("weddingDate"));
+  }
+
+  @Test
+  void getMemberPdf_NullJoined_UsesEmptyJoinedValue() throws IOException {
+    member.setBirthdate("1990-01-01T00:00:00.000Z");
+    member.setJoined(null);
+    member.setIsMarried(false);
+
+    when(dbService.findById("members", "member-1", Member.class)).thenReturn(member);
+    when(templateEngine.process(eq("pdf/member/memberPdf"), any(Context.class)))
+        .thenReturn("<html>member</html>");
+    when(pdfGenerator.generatePdf("<html>member</html>")).thenReturn(new ByteArrayOutputStream());
+
+    ResponseEntity<StreamingResponseBody> response = memberService.getMemberPdf("member-1");
+    assertNotNull(response.getBody());
+    response.getBody().writeTo(new ByteArrayOutputStream());
+
+    ArgumentCaptor<Context> contextCaptor = ArgumentCaptor.forClass(Context.class);
+    verify(templateEngine).process(eq("pdf/member/memberPdf"), contextCaptor.capture());
+
+    assertEquals("", contextCaptor.getValue().getVariable("joined"));
+  }
+
+  @Test
+  void getMemberPdf_NullOrBlankId_ThrowsBadRequest() {
+    assertThrows(BadRequestException.class, () -> memberService.getMemberPdf(null));
+    assertThrows(BadRequestException.class, () -> memberService.getMemberPdf(" "));
+  }
+
+  @Test
+  void getMemberPdf_NotFound_ThrowsNotFound() {
+    when(dbService.findById("members", "missing", Member.class)).thenReturn(null);
+
+    assertThrows(NotFoundException.class, () -> memberService.getMemberPdf("missing"));
+  }
+
+  @Test
+  void getMemberPdf_PdfGenerationFailure_PropagatesIOException() throws IOException {
+    member.setBirthdate("1990-01-01T00:00:00.000Z");
+    member.setIsMarried(false);
+
+    when(dbService.findById("members", "member-1", Member.class)).thenReturn(member);
+    when(templateEngine.process(eq("pdf/member/memberPdf"), any(Context.class)))
+        .thenReturn("<html>member</html>");
+    when(pdfGenerator.generatePdf("<html>member</html>"))
+        .thenThrow(new IOException("PDF generation failed"));
+
+    ResponseEntity<StreamingResponseBody> response = memberService.getMemberPdf("member-1");
+
+    assertThrows(IOException.class, () -> response.getBody().writeTo(new ByteArrayOutputStream()));
   }
 
   private Member dateMember(MemberStatus status) {

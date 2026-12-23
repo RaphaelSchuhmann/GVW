@@ -12,8 +12,7 @@ import java.util.*;
 import java.util.stream.StreamSupport;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -21,9 +20,9 @@ import org.springframework.web.multipart.MultipartFile;
  * Utility component for handling file operations including storing, deleting, resolving, and
  * streaming files as ZIP archives.
  */
+@Slf4j
 @Component
 public class FileUtils {
-  private static final Logger log = LoggerFactory.getLogger(FileUtils.class);
 
   /** The maximum allowed file size for uploads in bytes (40 MB). */
   public static final long MAX_FILE_SIZE = 40 * 1024 * 1024;

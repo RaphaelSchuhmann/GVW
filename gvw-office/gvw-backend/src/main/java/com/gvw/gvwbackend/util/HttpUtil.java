@@ -5,8 +5,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
@@ -25,11 +24,11 @@ import tools.jackson.databind.ObjectMapper;
  * <p>All methods return a {@link GVWHttpResponse} wrapper containing the status code, parsed body,
  * content type, and error state.
  */
+@Slf4j
 @Component
 public class HttpUtil {
   private final HttpClient httpClient;
   private final ObjectMapper objectMapper;
-  private static final Logger log = LoggerFactory.getLogger(HttpUtil.class);
 
   /**
    * Constructs a new HttpUtil with the specified HTTP client and object mapper.

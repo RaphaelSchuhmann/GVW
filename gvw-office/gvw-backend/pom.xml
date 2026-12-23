@@ -28,6 +28,7 @@
     </scm>
     <properties>
         <java.version>21</java.version>
+        <openhtmltopdf.version>1.2.4</openhtmltopdf.version>
     </properties>
     <dependencies>
         <dependency>
@@ -122,6 +123,16 @@
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct</artifactId>
             <version>1.6.3</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+            <version>${openhtmltopdf.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.limn-toolkit</groupId>
+            <artifactId>limn-fonts-roboto</artifactId>
+            <version>2.138.1</version>
         </dependency>
     </dependencies>
 

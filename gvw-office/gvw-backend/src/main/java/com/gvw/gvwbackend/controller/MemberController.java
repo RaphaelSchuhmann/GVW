@@ -14,8 +14,10 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 @RestController
 @RequestMapping("/members")
@@ -88,5 +90,11 @@ public class MemberController {
   public Map<String, List<MemberDateResponseDTO>> getMemberDates(@PathVariable int year) {
     List<MemberDateResponseDTO> dtos = memberService.getMemberDates(year);
     return Map.of("data", dtos);
+  }
+
+  @GetMapping("/pdf/{memberId}")
+  @PreAuthorize("hasAnyRole('ADMIN', 'BOARD_MEMBER')")
+  public ResponseEntity<StreamingResponseBody> getMemberPdf(@PathVariable String memberId) {
+    return memberService.getMemberPdf(memberId);
   }
 }

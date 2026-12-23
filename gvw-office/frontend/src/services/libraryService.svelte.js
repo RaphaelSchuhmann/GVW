@@ -3,7 +3,7 @@ import { libraryStore } from "../stores/library.svelte";
 import {
     apiAddScore,
     apiCheckScore,
-    apiDeleteScore,
+    apiDeleteScore, apiExportLibraryAsPDF,
     apiGetFullScore,
     apiUpdateScore
 } from "../api/apiLibrary.svelte";
@@ -47,6 +47,7 @@ let isFetching = {
     deleteScore: false,
     downloadScore: false,
     getFullScore: false,
+    exportPdf: false,
 };
 
 /**
@@ -416,6 +417,56 @@ export async function updateScore(score) {
 }
 
 /**
+ * Exports the entire library as a PDF file and triggers a browser download.
+ *
+ * Features:
+ * - Prevents duplicate requests using `isFetching.exportPdf`
+ * - Handles global API errors
+ * - Derives the filename from the `Content-Disposition` header,
+ *   falling back to `"Notenbibliothek.pdf"`
+ * - Displays success/error toasts
+ *
+ * @returns {Promise<void>}
+ */
+export async function exportLibraryAsPDF() {
+    if (isFetching.exportPdf) return;
+
+    isFetching.exportPdf = true;
+
+    try {
+        const { resp, body } = await apiExportLibraryAsPDF();
+        const normalizedResponse = normalizeResponse(resp);
+
+        if (handleGlobalApiError(normalizedResponse)) return;
+
+        const contentDisposition = resp.headers.get("Content-Disposition");
+
+        let filename = extractFileNameFromContentDisposition(contentDisposition);
+
+        if (!filename.endsWith(".pdf")) {
+            filename = "Notenbibliothek.pdf";
+        }
+
+        triggerFileDownload(body, filename);
+
+        addToast({
+            title: "Export erfolgreich",
+            subTitle: viewport.isMobile ? "" : "Die exportierte Notenbibliothek wurde erfolgreich heruntergeladen.",
+            type: "success"
+        });
+    } catch (e) {
+        console.error("Error while downloading library pdf", e);
+        addToast({
+            title: "Download fehlgeschlagen",
+            subTitle: viewport.isMobile ? "" : "Beim downloaded der PDF ist ein Fehler aufgetreten.",
+            type: "error"
+        });
+    } finally {
+        isFetching.exportPdf = false;
+    }
+}
+
+/**
  * Prepares a FormData object containing the core score metadata as JSON.
  *
  * The metadata is serialized into a Blob and appended under "scoreData",
@@ -438,6 +489,7 @@ function prepareScoreFormData(score) {
         type: score.type,
         voices: score.voices,
         voiceCount: score.voiceCount,
+        isMixedChoir: score.isMixedChoir,
         rev: score.rev
     };
 

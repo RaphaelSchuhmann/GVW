@@ -1,7 +1,12 @@
 <script>
     import { push } from "svelte-spa-router";
     import { membersStore } from "../../stores/members.svelte";
-    import { voiceMapI2D, statusMapI2D, switchMemberStatus } from "../../services/membersService.svelte";
+    import {
+        voiceMapI2D,
+        statusMapI2D,
+        switchMemberStatus,
+        exportMemberAsPDF
+    } from "../../services/membersService.svelte";
     import { addToast } from "../../stores/toasts.svelte";
     import { viewport } from "../../stores/viewport.svelte";
     import { fetchAndSetRaw } from "../../services/filterService.svelte";
@@ -11,7 +16,6 @@
     import ToastStack from "../../components/ToastStack.svelte";
     import DesktopSidebar from "../../components/DesktopSidebar.svelte";
     import PageHeader from "../../components/PageHeader.svelte";
-    import Card from "../../components/Card.svelte";
     import Button from "../../components/Button.svelte";
     import SearchBar from "../../components/SearchBar.svelte";
     import Chip from "../../components/Chip.svelte";
@@ -111,6 +115,23 @@
         await fetchAndSetRaw();
     }
 
+    async function handleMemberExport() {
+        if (!menu.data.activeId) return;
+
+        menu.data.open = false;
+        const memberId = menu.data.activeId;
+        const member = membersStore.raw.find(item => item.id === memberId);
+
+        // Note: it is fine that memberName might be null as it will be handled by the service function
+        let memberName = null;
+        if (member) {
+            memberName = `${member.name} ${member.surname}`;
+        }
+
+        menu.data.activeId = null;
+        await exportMemberAsPDF(memberName, memberId);
+    }
+
     function handleMenuOpenFromBtn(e) {
         const memberId = e.currentTarget.dataset.id;
         menu.openFromButton(e, memberId);
@@ -161,6 +182,7 @@
         Bearbeiten
     </Button>
     <Button onclick={handleSwitchStatus} type="contextMenu">Status ändern</Button>
+    <Button onclick={handleMemberExport} type="contextMenu">PDF Export</Button>
     <Button onclick={startDeleteMember} type="contextMenu" fontColor="text-gv-delete">Löschen</Button>
 </ContextMenu>
 
@@ -181,14 +203,16 @@
         </PageHeader>
 
         {#if viewport.width <= 1350}
-            <Button type="primary" marginTop="4" onclick={showMemberDetailsModal}>
-                <span class="material-symbols-rounded text-icon-dt-5 mr-2">event_note</span>
-                <p class="text-dt-6 text-nowrap max-[430px]:ml-2">Mitglieder Termine</p>
-            </Button>
-            <Button type="primary" onclick={showAddMemberModal} marginTop="4">
-                <span class="material-symbols-rounded text-icon-dt-5">add</span>
-                <p class="text-dt-6 text-nowrap max-[430px]:ml-2">Mitglied hinzufügen</p>
-            </Button>
+            <div class="flex max-[900px]:flex-col items-center w-full gap-2 mt-4">
+                <Button type="primary" onclick={showMemberDetailsModal}>
+                    <span class="material-symbols-rounded text-icon-dt-5 mr-2">event_note</span>
+                    <p class="text-dt-6 text-nowrap max-[430px]:ml-2">Mitglieder Termine</p>
+                </Button>
+                <Button type="primary" onclick={showAddMemberModal}>
+                    <span class="material-symbols-rounded text-icon-dt-5">add</span>
+                    <p class="text-dt-6 text-nowrap max-[430px]:ml-2">Mitglied hinzufügen</p>
+                </Button>
+            </div>
         {/if}
 
         <SearchBar placeholder="Mitglieder durchsuchen..." page="members" marginTop="5" />

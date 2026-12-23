@@ -1,0 +1,7 @@
+<div xmlns:th="http://www.thymeleaf.org"
+     th:fragment="scoreEntry(score)">
+    <div class="score-entry">
+        <p class="score-line-1">[[${score.id}]] [[${score.name}]] - [[${score.type}]]</p>
+        <p class="score-line-2">[[${score.artist}]]</p>
+    </div>
+</div>

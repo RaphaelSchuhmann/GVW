@@ -17,8 +17,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -37,13 +36,13 @@ import org.springframework.stereotype.Service;
  *
  * <p>User data is stored in CouchDB through {@link DbService}.
  */
+@Slf4j
 @Service
 public class AuthService {
 
   private final DbService dbService;
   private final PasswordEncoder passwordEncoder;
   private final JwtService jwtService;
-  private static final Logger log = LoggerFactory.getLogger(AuthService.class);
   private static final SecureRandom random = new SecureRandom();
   private static final List<String> words = loadWords();
 

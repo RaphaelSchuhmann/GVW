@@ -6,16 +6,28 @@ import com.gvw.gvwbackend.dto.response.FileDTO;
 import com.gvw.gvwbackend.dto.response.FullScoreResponseDTO;
 import com.gvw.gvwbackend.dto.response.ScoreResponseDTO;
 import com.gvw.gvwbackend.exception.*;
+import com.gvw.gvwbackend.model.AppSettings;
 import com.gvw.gvwbackend.model.File;
 import com.gvw.gvwbackend.model.Score;
+import com.gvw.gvwbackend.model.helper.LibraryData;
+import com.gvw.gvwbackend.model.helper.LibrarySection;
+import com.gvw.gvwbackend.model.helper.LibrarySubSection;
+import com.gvw.gvwbackend.model.helper.ScoreEntry;
 import com.gvw.gvwbackend.util.FileUtils;
+import com.gvw.gvwbackend.util.PDFGenerator;
+import java.text.Collator;
 import java.util.*;
+import java.util.stream.Collectors;
 import lombok.Getter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
 
 /**
  * Service responsible for managing the score library.
@@ -23,21 +35,45 @@ import org.springframework.web.multipart.MultipartFile;
  * <p>Handles score CRUD operations, file storage, ZIP streaming, duplicate detection, and
  * synchronization notifications via SSE.
  */
+@Slf4j
 @Getter
 @Service
 public class LibraryService {
-  private static final Logger log = LoggerFactory.getLogger(LibraryService.class);
   private final DbService dbService;
   private final SseService sseService;
+  private final AppSettingsService appSettingsService;
   private final FileUtils fileUtils;
+  private final PDFGenerator pdfGenerator;
+  private final TemplateEngine templateEngine;
+
+  private static final Collator germanCollator = createGermanCollator();
 
   @Value("${scores.directory:./api-data/scores}")
   private String scoresDir;
 
-  public LibraryService(DbService dbService, SseService sseService, FileUtils fileUtils) {
+  /**
+   * Creates a new library service instance.
+   *
+   * @param dbService service used for database operations
+   * @param sseService service used for broadcasting library changes
+   * @param fileUtils utility used for score file operations
+   * @param pdfGenerator generator used for PDF exports
+   * @param templateEngine template engine used for PDF HTML rendering
+   * @param appSettingsService service used for application settings
+   */
+  public LibraryService(
+      DbService dbService,
+      SseService sseService,
+      FileUtils fileUtils,
+      PDFGenerator pdfGenerator,
+      TemplateEngine templateEngine,
+      AppSettingsService appSettingsService) {
     this.dbService = dbService;
     this.sseService = sseService;
     this.fileUtils = fileUtils;
+    this.templateEngine = templateEngine;
+    this.pdfGenerator = pdfGenerator;
+    this.appSettingsService = appSettingsService;
   }
 
   /**
@@ -148,6 +184,7 @@ public class LibraryService {
               .voices(request.voices())
               .voiceCount(request.voiceCount())
               .files(metaList)
+              .isMixedChoir(request.isMixedChoir())
               .build();
 
       dbService.insert("library", score);
@@ -242,6 +279,7 @@ public class LibraryService {
       score.setArtist(request.artist());
       score.setType(request.type());
       score.setVoices(request.voices());
+      score.setIsMixedChoir(request.isMixedChoir());
       score.setVoiceCount(request.voiceCount());
 
       String rev = dbService.update("library", score.getId(), score);
@@ -273,6 +311,72 @@ public class LibraryService {
       throw new RuntimeException(
           String.valueOf(ErrorDomain.LIBRARY.createCode(ErrorAction.UPDATE, 500)), e);
     }
+  }
+
+  /**
+   * Exports the complete score library as a PDF document.
+   *
+   * <p>Builds a German-language HTML template from all scores, grouped into male and mixed choir
+   * sections, and streams the rendered PDF as an attachment.
+   *
+   * @return PDF response containing the library export
+   */
+  public ResponseEntity<StreamingResponseBody> exportLibraryAsPDF() {
+    List<Score> scores = dbService.findAll("library", Score.class);
+
+    Context context = new Context(Locale.GERMAN);
+    context.setVariable("data", generateLibraryDataForPDF(scores));
+    String htmlContent = templateEngine.process("pdf/library/libraryBase", context);
+
+    return ResponseEntity.ok()
+        .header(HttpHeaders.CONTENT_TYPE, "application/pdf")
+        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Notenbibliothek.pdf\"")
+        .body(out -> pdfGenerator.generatePdf(htmlContent).writeTo(out));
+  }
+
+  /**
+   * Builds the hierarchical library data used by the PDF template.
+   *
+   * @param scores scores to include in the export
+   * @return library data grouped into choir sections and score ID subsections
+   */
+  private LibraryData generateLibraryDataForPDF(List<Score> scores) {
+    AppSettings appSettings =
+        appSettingsService.appSettings(ErrorAction.READ_ALL, ErrorResource.LIBRARY_CATEGORY);
+    Map<String, String> categories = appSettings.getScoreCategories();
+
+    Comparator<ScoreEntry> byScoreId =
+        Comparator.comparing(ScoreEntry::id, Comparator.nullsLast(germanCollator));
+
+    Map<Boolean, List<ScoreEntry>> partitioned =
+        scores.stream()
+            .collect(
+                Collectors.partitioningBy(
+                    Score::getIsMixedChoir,
+                    Collectors.mapping(
+                        s ->
+                            new ScoreEntry(
+                                s.getScoreId(),
+                                s.getTitle(),
+                                categories.getOrDefault(s.getType(), "Unbekannt"),
+                                s.getArtist()),
+                        Collectors.collectingAndThen(
+                            Collectors.toList(),
+                            list -> {
+                              list.sort(byScoreId);
+                              return List.copyOf(list);
+                            }))));
+
+    List<ScoreEntry> mixedChoirScoreEntries = partitioned.get(true);
+    List<ScoreEntry> maleChoirScoreEntries = partitioned.get(false);
+
+    List<LibrarySubSection> mixedChoirSubSections = toSubSections(mixedChoirScoreEntries);
+    List<LibrarySubSection> maleChoirSubSections = toSubSections(maleChoirScoreEntries);
+
+    LibrarySection maleChoirSection = new LibrarySection("Männerchor", maleChoirSubSections);
+    LibrarySection mixedChoirSection = new LibrarySection("Gemischterchor", mixedChoirSubSections);
+
+    return new LibraryData(List.of(maleChoirSection, mixedChoirSection));
   }
 
   /**
@@ -313,5 +417,45 @@ public class LibraryService {
     List<Score> result = dbService.findByQuery("library", query, Score.class);
 
     return result != null && !result.isEmpty();
+  }
+
+  /** Creates a German collator used for locale-aware sorting. */
+  private static Collator createGermanCollator() {
+    Collator collator = Collator.getInstance(Locale.GERMANY);
+    collator.setStrength(Collator.SECONDARY);
+    return collator;
+  }
+
+  /**
+   * Derives the PDF subsection key from a score identifier.
+   *
+   * @param scoreId score identifier
+   * @return uppercase first character of the score ID, or {@code "#"} if blank
+   */
+  private String getPdfSubSectionKey(String scoreId) {
+    if (scoreId == null || scoreId.isBlank()) {
+      return "#";
+    }
+
+    return scoreId.trim().substring(0, 1).toUpperCase(Locale.GERMANY);
+  }
+
+  /**
+   * Groups sorted score entries into subsections keyed by score ID prefix.
+   *
+   * @param sortedEntries score entries sorted by score ID
+   * @return subsections ordered by German collation
+   */
+  private List<LibrarySubSection> toSubSections(List<ScoreEntry> sortedEntries) {
+    Map<String, List<ScoreEntry>> grouped = new TreeMap<>(germanCollator);
+
+    for (ScoreEntry entry : sortedEntries) {
+      String key = getPdfSubSectionKey(entry.id());
+      grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(entry);
+    }
+
+    return grouped.entrySet().stream()
+        .map(e -> new LibrarySubSection(e.getKey(), List.copyOf(e.getValue())))
+        .toList();
   }
 }

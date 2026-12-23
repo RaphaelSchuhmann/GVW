@@ -12,8 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -32,13 +31,13 @@ import org.springframework.stereotype.Service;
  * <p>Using an emergency token invalidates the previous token by generating a replacement token and
  * resets all administrator passwords.
  */
+@Slf4j
 @Service
 public class EPWRService {
   private final DbService dbService;
   private final PasswordEncoder passwordEncoder;
   private final MailService mailService;
   private final HashUtil hashUtil;
-  private static final Logger log = LoggerFactory.getLogger(EPWRService.class);
 
   public EPWRService(
       DbService dbService,
@@ -199,7 +198,7 @@ public class EPWRService {
       mailService.sendMail(
           admin.getEmail(),
           "GVW-Office: Passwort zurückgesetzt",
-          "resetPassword",
+          "mail/resetPassword",
           Map.of("tempPassword", tempPw));
     }
   }
@@ -239,6 +238,6 @@ public class EPWRService {
     admins.forEach(
         admin ->
             mailService.sendMail(
-                admin.getEmail(), "Notfallzugang verwendet", "emergencyTokenUsed", Map.of()));
+                admin.getEmail(), "Notfallzugang verwendet", "mail/emergencyTokenUsed", Map.of()));
   }
 }

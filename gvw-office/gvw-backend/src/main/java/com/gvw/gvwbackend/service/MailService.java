@@ -2,8 +2,7 @@ package com.gvw.gvwbackend.service;
 
 import jakarta.mail.internet.MimeMessage;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -18,11 +17,11 @@ import org.thymeleaf.context.Context;
  * <p>Uses Thymeleaf templates to generate HTML email content and {@link JavaMailSender} to deliver
  * messages. Supports dynamic template variables and embedded resources such as images.
  */
+@Slf4j
 @Service
 public class MailService {
   private final JavaMailSender mailSender;
   private final TemplateEngine templateEngine;
-  private static final Logger log = LoggerFactory.getLogger(MailService.class);
 
   @Value("${spring.mail.username}")
   private String fromEmail;

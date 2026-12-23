@@ -12,4 +12,5 @@ public record AddScoreRequestDTO(
     @NotBlank String artist,
     @NotBlank String type,
     @NotEmpty List<String> voices,
+    @NotNull Boolean isMixedChoir,
     @NotNull @Positive Integer voiceCount) {}

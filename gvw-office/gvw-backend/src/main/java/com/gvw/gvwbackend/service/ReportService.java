@@ -14,8 +14,7 @@ import com.gvw.gvwbackend.model.helper.TextDocumentSearchResult;
 import com.gvw.gvwbackend.util.FileUtils;
 import java.time.Instant;
 import java.util.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -29,13 +28,13 @@ import org.springframework.web.multipart.MultipartFile;
  * <p>Report updates also manage linked editor assets and attachments, including cleanup of unused
  * files.
  */
+@Slf4j
 @Service
 public class ReportService {
   private final DbService dbService;
   private final SseService sseService;
   private final TextEditorService editorService;
   private final FileUtils fileUtils;
-  private static final Logger log = LoggerFactory.getLogger(ReportService.class);
 
   /**
    * Creates a new report service instance.

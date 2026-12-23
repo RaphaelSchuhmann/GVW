@@ -12,6 +12,8 @@
     import ConfirmDeleteModal from "../../components/Modals/ConfirmDeleteModal.svelte";
     import Dropdown from "../../components/Dropdown.svelte";
     import Spinner from "../../components/Spinner.svelte";
+    import { resetMemberPassword } from "../../services/membersService.svelte.js";
+    import ToolbarButton from "../../components/ToolbarButton.svelte";
 
     let {
         userData,
@@ -195,19 +197,18 @@
             <div class="flex flex-col items-center gap-5 min-[1500px]:w-1/2 min-[1200px]:w-2/3 w-full mt-5">
                 {#if !isEditing}
                     <div class="flex items-center gap-2 w-full">
-                        <Button type="delete" onclick={startDeleting}>
-                            <span class="material-symbols-rounded mr-2">delete</span>
-                            Löschen
-                        </Button>
-                        <Button type="primary" onclick={startEditing}>
-                            <span class="material-symbols-rounded mr-2">person_edit</span>
-                            Bearbeiten
-                        </Button>
-                    </div>
-                    <div class="flex items-center w-full">
-                        <Button type="secondary" data-id={userData.id} onclick={resetUserPassword}>Passwort
-                            Zurücksetzten
-                        </Button>
+                        <ToolbarButton type="primary" position="start" tooltip="Benutzer bearbeiten"
+                                       onclick={startEditing}>
+                            <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">person_edit</span>
+                        </ToolbarButton>
+                        <ToolbarButton type="delete" position="center" tooltip="Benutzer löschen"
+                                       onclick={startDeleting}>
+                            <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">delete</span>
+                        </ToolbarButton>
+                        <ToolbarButton type="secondary" position="end" tooltip="Passwort des Benutzers zurücksetzen"
+                                       onclick={resetUserPassword} data-id={userData.id}>
+                            <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">lock_reset</span>
+                        </ToolbarButton>
                     </div>
                 {/if}
 
@@ -258,7 +259,8 @@
                 {#if isEditing}
                     <div class="flex items-center w-full gap-2">
                         <Button type="secondary" onclick={cancelEditing} isCancel={true}>Abbrechen</Button>
-                        <Button type="primary" disabled={!hasChanges || isSubmitting} onclick={async () => await updateUserData()}>
+                        <Button type="primary" disabled={!hasChanges || isSubmitting}
+                                onclick={async () => await updateUserData()}>
                             {#if isSubmitting}
                                 <Spinner light={true} />
                                 <p>Speichern...</p>

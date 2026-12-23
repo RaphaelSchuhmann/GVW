@@ -14,8 +14,7 @@ import com.gvw.gvwbackend.model.UserReportMetaData;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
@@ -27,13 +26,13 @@ import org.springframework.stereotype.Service;
  * <p>Creating or deleting reports broadcasts SSE refresh events so connected clients can update
  * their data automatically.
  */
+@Slf4j
 @Service
 public class BugReportService {
   private final DbService dbService;
   private final SseService sseService;
   private final UserService userService;
   private final MailService mailService;
-  private static final Logger log = LoggerFactory.getLogger(BugReportService.class);
 
   public BugReportService(
       DbService dbService,
@@ -200,7 +199,8 @@ public class BugReportService {
    */
   private void sendEmailToAdmin(User admin) {
     try {
-      mailService.sendMail(admin.getEmail(), "GVW-Office: Neuer Bug gemeldet", "newBug", Map.of());
+      mailService.sendMail(
+          admin.getEmail(), "GVW-Office: Neuer Bug gemeldet", "mail/newBug", Map.of());
     } catch (Exception e) {
       log.error("Failed to send bug report notification to admin {}", e);
     }
