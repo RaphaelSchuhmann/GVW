@@ -322,8 +322,8 @@
                     </div>
                 {/if}
 
-                {#if viewport.width > 900 && isEditing}
-                    <div class="flex items-center w-full gap-2">
+                {#if isEditing}
+                    <div class="flex max-[900px]:flex-col items-center w-full gap-2">
                         <Button type="secondary" onclick={cancelEditing} isCancel={true}>Abbrechen</Button>
                         <Button type="primary" disabled={!hasChanges || isSubmitting}
                                 onclick={async () => await updateMemberData()}>

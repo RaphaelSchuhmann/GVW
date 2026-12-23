@@ -129,6 +129,11 @@
             <artifactId>openhtmltopdf-pdfbox</artifactId>
             <version>${openhtmltopdf.version}</version>
         </dependency>
+        <dependency>
+            <groupId>io.github.limn-toolkit</groupId>
+            <artifactId>limn-fonts-roboto</artifactId>
+            <version>2.138.1</version>
+        </dependency>
     </dependencies>
 
     <build>

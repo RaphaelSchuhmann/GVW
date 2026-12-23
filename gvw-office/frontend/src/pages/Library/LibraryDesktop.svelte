@@ -384,7 +384,7 @@
     <DesktopSidebar currentPage="library" />
     <div class="flex flex-col w-full h-dvh overflow-hidden p-10 min-h-0">
         <PageHeader title="Notenbibliothek" subTitle="Verwaltung des gesamten Notenmaterials"
-                    showSlot={viewport.width > 1450}>
+                    showSlot={viewport.width >= 1450}>
             {#if (user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor") && viewport.width > 1300}
                 <ToolbarButton type="primary" position="start" onclick={triggerPDFExport} disabled={isExportingPDF}>
                     <span class="material-symbols-rounded text-icon-dt-4 mr-2">picture_as_pdf</span>
@@ -408,7 +408,7 @@
         {#if (user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor") && viewport.width < 1450}
             <div class="flex items-center w-full gap-2 mt-5">
                 <ToolbarButton type="primary" position="start" tooltip="Notenbibliothek als PDF exportieren"
-                               onclick={showCategoryModal}>
+                               onclick={triggerPDFExport}>
                     <span class="material-symbols-rounded min-[1100px]:text-icon-dt-4 text-icon-dt-5 mr-2">picture_as_pdf</span>
                     {#if viewport.width > 1000}
                         <p class="min-[1100px]:text-dt-4 text-dt-5">PDF Export</p>

@@ -14,4 +14,5 @@ public record UpdateScoreRequestDTO(
     @NotBlank String type,
     @NotEmpty List<String> voices,
     @NotNull @Positive Integer voiceCount,
+    @NotNull Boolean isMixedChoir,
     @NotBlank String rev) {}

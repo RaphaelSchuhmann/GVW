@@ -206,7 +206,7 @@
                             <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">delete</span>
                         </ToolbarButton>
                         <ToolbarButton type="secondary" position="end" tooltip="Passwort des Benutzers zurücksetzen"
-                                       onclick={resetUserPassword}>
+                                       onclick={resetUserPassword} data-id={userData.id}>
                             <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">lock_reset</span>
                         </ToolbarButton>
                     </div>

@@ -279,6 +279,7 @@ public class LibraryService {
       score.setArtist(request.artist());
       score.setType(request.type());
       score.setVoices(request.voices());
+      score.setIsMixedChoir(request.isMixedChoir());
       score.setVoiceCount(request.voiceCount());
 
       String rev = dbService.update("library", score.getId(), score);

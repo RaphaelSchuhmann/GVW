@@ -89,12 +89,127 @@ export async function filePreviewable(service, documentId, fileId) {
 /**
  * Extracts the filename from a Content-Disposition header value.
  *
+ * Prefers the RFC 5987 `filename*` parameter when present, falling back to the
+ * quoted `filename` parameter. Encoded-word filenames are decoded as well.
+ *
  * @param {string|null} contentDisposition - The Content-Disposition header value
  * @returns {string} The extracted filename, or an empty string if not present
  */
 export function extractFileNameFromContentDisposition(contentDisposition) {
     if (!contentDisposition) return "";
 
-    const match = contentDisposition.match(/filename="(.*?)"/);
-    return match && match.length > 0 ? match[1] : "";
+    const extendedFilename = contentDisposition.match(/filename\*\s*=\s*([^;]+)/i);
+    if (extendedFilename) {
+        const decoded = decodeRfc5987Value(extendedFilename[1].trim());
+        if (decoded) return decoded;
+    }
+
+    const filename = contentDisposition.match(/filename\s*=\s*"((?:\\.|[^"\\])*)"/i);
+    if (!filename) return "";
+
+    const encodedWord = decodeEncodedWord(filename[1]);
+    if (encodedWord) return encodedWord;
+
+    return filename[1].replace(/\\(.)/g, "$1");
+}
+
+/**
+ * Decodes an RFC 5987 `filename*` parameter value.
+ *
+ * @param {string} value - The `filename*` parameter value
+ * @returns {string|null} The decoded filename, or null if decoding fails
+ */
+function decodeRfc5987Value(value) {
+    value = value.trim();
+    if (value.startsWith('"') && value.endsWith('"')) {
+        value = value.slice(1, -1);
+    }
+
+    const firstQuote = value.indexOf("'");
+    if (firstQuote === -1) return null;
+
+    const secondQuote = value.indexOf("'", firstQuote + 1);
+    if (secondQuote === -1) return null;
+
+    const charset = value.slice(0, firstQuote);
+    const encoded = value.slice(secondQuote + 1);
+    const bytes = percentDecodeToBytes(encoded);
+    if (!bytes) return null;
+
+    try {
+        return new TextDecoder(charset).decode(bytes);
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Converts an RFC 5987 percent-encoded value to bytes.
+ *
+ * @param {string} value - The percent-encoded value
+ * @returns {Uint8Array|null} The decoded bytes, or null if the encoding is invalid
+ */
+function percentDecodeToBytes(value) {
+    const bytes = [];
+
+    for (let i = 0; i < value.length; i++) {
+        const char = value[i];
+
+        if (char === "%") {
+            if (i + 2 >= value.length) return null;
+
+            const hex = value.slice(i + 1, i + 3);
+            if (!/^[0-9A-Fa-f]{2}$/.test(hex)) return null;
+
+            bytes.push(parseInt(hex, 16));
+            i += 2;
+            continue;
+        }
+
+        bytes.push(char.charCodeAt(0) & 0xff);
+    }
+
+    return new Uint8Array(bytes);
+}
+
+/**
+ * Decodes an RFC 2047 encoded-word filename.
+ *
+ * @param {string} value - The encoded-word value
+ * @returns {string|null} The decoded filename, or null if decoding fails
+ */
+function decodeEncodedWord(value) {
+    const match = value.match(/^=\?([^?]+)\?([bBqQ])\?([^?]*)\?=$/);
+    if (!match) return null;
+
+    const [, charset, encoding, encoded] = match;
+
+    try {
+        if (encoding.toUpperCase() === "B") {
+            const binary = atob(encoded);
+            const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+            return new TextDecoder(charset).decode(bytes);
+        }
+
+        const bytes = [];
+        for (let i = 0; i < encoded.length; i++) {
+            const char = encoded[i];
+
+            if (char === "=" && i + 2 < encoded.length) {
+                const hex = encoded.slice(i + 1, i + 3);
+                if (!/^[0-9A-Fa-f]{2}$/.test(hex)) return null;
+
+                bytes.push(parseInt(hex, 16));
+                i += 2;
+            } else if (char === "_") {
+                bytes.push(32);
+            } else {
+                bytes.push(char.charCodeAt(0) & 0xff);
+            }
+        }
+
+        return new TextDecoder(charset).decode(new Uint8Array(bytes));
+    } catch {
+        return null;
+    }
 }

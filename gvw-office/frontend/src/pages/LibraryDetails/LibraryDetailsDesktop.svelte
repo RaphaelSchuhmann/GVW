@@ -165,7 +165,8 @@
         const score = {
             ...draft,
             originalFiles: scoreData.files,
-            voiceCount: draft.voices.length
+            voiceCount: draft.voices.length,
+            isMixedChoir: editedSelectedChoirType === "Gemischterchor"
         };
 
         try {

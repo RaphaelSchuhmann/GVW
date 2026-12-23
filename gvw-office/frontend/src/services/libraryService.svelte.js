@@ -454,6 +454,13 @@ export async function exportLibraryAsPDF() {
             subTitle: viewport.isMobile ? "" : "Die exportierte Notenbibliothek wurde erfolgreich heruntergeladen.",
             type: "success"
         });
+    } catch (e) {
+        console.error("Error while downloading library pdf", e);
+        addToast({
+            title: "Download fehlgeschlagen",
+            subTitle: viewport.isMobile ? "" : "Beim downloaded der PDF ist ein Fehler aufgetreten.",
+            type: "error"
+        });
     } finally {
         isFetching.exportPdf = false;
     }

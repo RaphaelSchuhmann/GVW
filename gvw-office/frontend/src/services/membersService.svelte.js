@@ -71,8 +71,16 @@ const isFetching = {
     updateStatus: false,
     deleteMember: false,
     resetPassword: false,
-    exportPdf: false,
 };
+
+/**
+ * IDs of members whose PDF export is currently in progress.
+ * Used to suppress duplicate exports for the same member
+ * while allowing exports for different members to proceed.
+ *
+ * @type {Set<string>}
+ */
+const pendingExports = new Set();
 
 /**
  * AbortController for the currently running `getMemberDates` request.
@@ -383,7 +391,7 @@ export async function getMemberDates(year) {
  * Exports a member's data as a PDF file and triggers a browser download.
  *
  * Features:
- * - Prevents duplicate requests using `isFetching.exportPdf`
+ * - Prevents duplicate requests for the same member via `pendingExports`
  * - Handles global API errors
  * - Derives the filename from the `Content-Disposition` header,
  *   falling back to `{memberName}.pdf`
@@ -394,9 +402,9 @@ export async function getMemberDates(year) {
  * @returns {Promise<void>}
  */
 export async function exportMemberAsPDF(memberName, id) {
-    if (isFetching.exportPdf) return;
+    if (pendingExports.has(id)) return;
 
-    isFetching.exportPdf = true;
+    pendingExports.add(id);
 
     try {
         const { resp, body } = await apiExportMemberAsPDF(id);
@@ -419,7 +427,14 @@ export async function exportMemberAsPDF(memberName, id) {
             subTitle: viewport.isMobile ? "" : "Das exportierte Mitlgied wurde erfolgreich heruntergeladen.",
             type: "success"
         });
+    } catch (e) {
+        console.error("Error while downloading member pdf", e);
+        addToast({
+            title: "Download fehlgeschlagen",
+            subTitle: viewport.isMobile ? "" : "Beim downloaded der PDF ist ein Fehler aufgetreten.",
+            type: "error"
+        });
     } finally {
-        isFetching.exportPdf = false;
+        pendingExports.delete(id);
     }
 }

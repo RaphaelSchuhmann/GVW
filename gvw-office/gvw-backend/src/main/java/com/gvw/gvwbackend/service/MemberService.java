@@ -12,6 +12,7 @@ import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.helper.MemberDateType;
 import com.gvw.gvwbackend.util.PDFGenerator;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -19,6 +20,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -505,9 +507,16 @@ public class MemberService {
     Context context = getMemberPdfContext(memberName, member);
     String htmlContent = templateEngine.process("pdf/member/memberPdf", context);
 
+    String fileName = memberName + ".pdf";
+    String contentDisposition =
+        ContentDisposition.attachment()
+            .filename(fileName, StandardCharsets.UTF_8)
+            .build()
+            .toString();
+
     return ResponseEntity.ok()
         .header(HttpHeaders.CONTENT_TYPE, "application/pdf")
-        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + memberName + ".pdf\"")
+        .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition)
         .body(out -> pdfGenerator.generatePdf(htmlContent).writeTo(out));
   }
 
@@ -528,22 +537,31 @@ public class MemberService {
       marriedSince = germanDateFormatter.format(marriedSinceInstant);
     }
 
+    Integer joinedYear = parseYearSafely(member, "joined", member.getJoined());
+
     Map<String, Object> variables =
         Map.of(
-            "name", memberName,
-            "address", member.getAddress(),
-            "birthdate", birthdate,
-            "married", member.getIsMarried() ? "Ja" : "Nein",
-            "weddingDate", marriedSince,
-            "email", member.getEmail(),
-            "phone", member.getPhone(),
-            "joined", parseYearSafely(member, "joined", member.getJoined()),
+            "name",
+            memberName,
+            "address",
+            member.getAddress(),
+            "birthdate",
+            birthdate,
+            "married",
+            member.getIsMarried() ? "Ja" : "Nein",
+            "weddingDate",
+            marriedSince,
+            "email",
+            member.getEmail(),
+            "phone",
+            member.getPhone(),
+            "joined",
+            joinedYear != null ? joinedYear : "",
             "status",
-                STATUS_MAP_I2D.getOrDefault(
-                    member.getStatus().getValue(), member.getStatus().getValue()),
+            STATUS_MAP_I2D.getOrDefault(
+                member.getStatus().getValue(), member.getStatus().getValue()),
             "role",
-                ROLE_MAP_I2D.getOrDefault(
-                    member.getRole().getValue(), member.getRole().getValue()));
+            ROLE_MAP_I2D.getOrDefault(member.getRole().getValue(), member.getRole().getValue()));
 
     Context context = new Context();
     context.setVariables(variables);

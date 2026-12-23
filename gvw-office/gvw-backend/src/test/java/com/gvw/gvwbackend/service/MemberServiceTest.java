@@ -531,7 +531,7 @@ class MemberServiceTest {
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertEquals("application/pdf", response.getHeaders().getFirst("Content-Type"));
     assertEquals(
-        "attachment; filename=\"John Doe.pdf\"",
+        "attachment; filename=\"=?UTF-8?Q?John_Doe.pdf?=\"; filename*=UTF-8''John%20Doe.pdf",
         response.getHeaders().getFirst("Content-Disposition"));
 
     ByteArrayOutputStream responseBody = new ByteArrayOutputStream();
@@ -576,6 +576,27 @@ class MemberServiceTest {
     Context context = contextCaptor.getValue();
     assertEquals("Nein", context.getVariable("married"));
     assertEquals("", context.getVariable("weddingDate"));
+  }
+
+  @Test
+  void getMemberPdf_NullJoined_UsesEmptyJoinedValue() throws IOException {
+    member.setBirthdate("1990-01-01T00:00:00.000Z");
+    member.setJoined(null);
+    member.setIsMarried(false);
+
+    when(dbService.findById("members", "member-1", Member.class)).thenReturn(member);
+    when(templateEngine.process(eq("pdf/member/memberPdf"), any(Context.class)))
+        .thenReturn("<html>member</html>");
+    when(pdfGenerator.generatePdf("<html>member</html>")).thenReturn(new ByteArrayOutputStream());
+
+    ResponseEntity<StreamingResponseBody> response = memberService.getMemberPdf("member-1");
+    assertNotNull(response.getBody());
+    response.getBody().writeTo(new ByteArrayOutputStream());
+
+    ArgumentCaptor<Context> contextCaptor = ArgumentCaptor.forClass(Context.class);
+    verify(templateEngine).process(eq("pdf/member/memberPdf"), contextCaptor.capture());
+
+    assertEquals("", contextCaptor.getValue().getVariable("joined"));
   }
 
   @Test

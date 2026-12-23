@@ -205,7 +205,7 @@
                         <ToolbarButton type="delete" position="center" tooltip="Benutzer löschen" onclick={startDeleting}>
                             <span class="material-symbols-rounded text-icon-dt-5">delete</span>
                         </ToolbarButton >
-                        <ToolbarButton type="secondary" position="end" tooltip="Passwort des Benutzers zurücksetzen" onclick={resetUserPassword}>
+                        <ToolbarButton type="secondary" position="end" tooltip="Passwort des Benutzers zurücksetzen" onclick={resetUserPassword} data-id={userData.id}>
                             <span class="material-symbols-rounded text-icon-dt-5">lock_reset</span>
                         </ToolbarButton>
                     </div>

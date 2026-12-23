@@ -16,7 +16,6 @@
     import ToastStack from "../../components/ToastStack.svelte";
     import DesktopSidebar from "../../components/DesktopSidebar.svelte";
     import PageHeader from "../../components/PageHeader.svelte";
-    import Card from "../../components/Card.svelte";
     import Button from "../../components/Button.svelte";
     import SearchBar from "../../components/SearchBar.svelte";
     import Chip from "../../components/Chip.svelte";
@@ -25,7 +24,6 @@
     import AddMemberModal from "../../components/Modals/AddMemberModal.svelte";
     import Table from "../../components/Table.svelte";
     import MemberDatesModal from "../../components/Modals/MemberDatesModal.svelte";
-    import ToolbarButton from "../../components/ToolbarButton.svelte";
 
     // ==================
     // MODAL REFERENCES
@@ -121,7 +119,8 @@
         if (!menu.data.activeId) return;
 
         menu.data.open = false;
-        const member = membersStore.raw.find(item => item.id === menu.data.activeId);
+        const memberId = menu.data.activeId;
+        const member = membersStore.raw.find(item => item.id === memberId);
 
         // Note: it is fine that memberName might be null as it will be handled by the service function
         let memberName = null;
@@ -129,9 +128,8 @@
             memberName = `${member.name} ${member.surname}`;
         }
 
-        await exportMemberAsPDF(memberName, menu.data.activeId);
-
         menu.data.activeId = null;
+        await exportMemberAsPDF(memberName, memberId);
     }
 
     function handleMenuOpenFromBtn(e) {

@@ -206,6 +206,7 @@ class LibraryServiceTest {
             "SATB",
             List.of("Soprano"),
             1,
+            false,
             "1-abc");
     when(dbService.findById("library", "score-1", Score.class)).thenReturn(score);
     when(dbService.update("library", "score-1", score)).thenReturn("2-def");
@@ -220,7 +221,15 @@ class LibraryServiceTest {
   void updateScore_NotFound_ThrowsNotFound() {
     UpdateScoreRequestDTO request =
         new UpdateScoreRequestDTO(
-            "non-existent", "SCORE-001", "Title", "Artist", "SATB", List.of("Soprano"), 1, "1-abc");
+            "non-existent",
+            "SCORE-001",
+            "Title",
+            "Artist",
+            "SATB",
+            List.of("Soprano"),
+            1,
+            false,
+            "1-abc");
     when(dbService.findById("library", "non-existent", Score.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> libraryService.updateScore(request, null, null));

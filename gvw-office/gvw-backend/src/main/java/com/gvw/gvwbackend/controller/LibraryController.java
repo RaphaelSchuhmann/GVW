@@ -100,7 +100,7 @@ public class LibraryController {
   }
 
   @GetMapping("/pdf")
-  @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN', 'BOARD_MEMBER')")
+  @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN', 'BOARD_MEMBER', 'CONDUCTOR')")
   public ResponseEntity<StreamingResponseBody> exportLibraryAsPDF() {
     return libraryService.exportLibraryAsPDF();
   }
