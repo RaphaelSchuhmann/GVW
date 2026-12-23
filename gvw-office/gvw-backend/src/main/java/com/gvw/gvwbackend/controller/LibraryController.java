@@ -13,9 +13,11 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 @RestController
 @RequestMapping("/library")
@@ -95,5 +97,11 @@ public class LibraryController {
     }
     String rev = libraryService.updateScore(request, newFiles, removedFiles);
     return Map.of("rev", rev);
+  }
+
+  @GetMapping("/pdf")
+  @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN', 'BOARD_MEMBER')")
+  public ResponseEntity<StreamingResponseBody> exportLibraryAsPDF() {
+    return libraryService.exportLibraryAsPDF();
   }
 }

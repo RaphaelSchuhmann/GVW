@@ -25,6 +25,7 @@
     import AddMemberModal from "../../components/Modals/AddMemberModal.svelte";
     import Table from "../../components/Table.svelte";
     import MemberDatesModal from "../../components/Modals/MemberDatesModal.svelte";
+    import ToolbarButton from "../../components/ToolbarButton.svelte";
 
     // ==================
     // MODAL REFERENCES
@@ -204,14 +205,16 @@
         </PageHeader>
 
         {#if viewport.width <= 1350}
-            <Button type="primary" marginTop="4" onclick={showMemberDetailsModal}>
-                <span class="material-symbols-rounded text-icon-dt-5 mr-2">event_note</span>
-                <p class="text-dt-6 text-nowrap max-[430px]:ml-2">Mitglieder Termine</p>
-            </Button>
-            <Button type="primary" onclick={showAddMemberModal} marginTop="4">
-                <span class="material-symbols-rounded text-icon-dt-5">add</span>
-                <p class="text-dt-6 text-nowrap max-[430px]:ml-2">Mitglied hinzufügen</p>
-            </Button>
+            <div class="flex max-[900px]:flex-col items-center w-full gap-2 mt-4">
+                <Button type="primary" onclick={showMemberDetailsModal}>
+                    <span class="material-symbols-rounded text-icon-dt-5 mr-2">event_note</span>
+                    <p class="text-dt-6 text-nowrap max-[430px]:ml-2">Mitglieder Termine</p>
+                </Button>
+                <Button type="primary" onclick={showAddMemberModal}>
+                    <span class="material-symbols-rounded text-icon-dt-5">add</span>
+                    <p class="text-dt-6 text-nowrap max-[430px]:ml-2">Mitglied hinzufügen</p>
+                </Button>
+            </div>
         {/if}
 
         <SearchBar placeholder="Mitglieder durchsuchen..." page="members" marginTop="5" />

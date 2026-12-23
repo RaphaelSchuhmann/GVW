@@ -40,7 +40,9 @@ class MailServiceTest {
     when(templateEngine.process(anyString(), any(Context.class))).thenReturn("<html>Test</html>");
 
     assertDoesNotThrow(
-        () -> mailService.sendMail("test@example.com", "Test Subject", "test-template", Map.of()));
+        () ->
+            mailService.sendMail(
+                "test@example.com", "Test Subject", "mail/test-template", Map.of()));
 
     verify(mailSender).send(mimeMessage);
   }
@@ -55,7 +57,7 @@ class MailServiceTest {
             RuntimeException.class,
             () ->
                 mailService.sendMail(
-                    "test@example.com", "Test Subject", "test-template", Map.of()));
+                    "test@example.com", "Test Subject", "mail/test-template", Map.of()));
     assertEquals("Error sending mail", ex.getMessage());
     assertEquals("Template error", ex.getCause().getMessage());
   }
@@ -69,6 +71,8 @@ class MailServiceTest {
 
     assertThrows(
         RuntimeException.class,
-        () -> mailService.sendMail("test@example.com", "Test Subject", "test-template", Map.of()));
+        () ->
+            mailService.sendMail(
+                "test@example.com", "Test Subject", "mail/test-template", Map.of()));
   }
 }

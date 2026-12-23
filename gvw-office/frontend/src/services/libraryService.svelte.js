@@ -3,7 +3,7 @@ import { libraryStore } from "../stores/library.svelte";
 import {
     apiAddScore,
     apiCheckScore,
-    apiDeleteScore,
+    apiDeleteScore, apiExportLibraryAsPDF,
     apiGetFullScore,
     apiUpdateScore
 } from "../api/apiLibrary.svelte";
@@ -47,6 +47,7 @@ let isFetching = {
     deleteScore: false,
     downloadScore: false,
     getFullScore: false,
+    exportPdf: false,
 };
 
 /**
@@ -415,6 +416,37 @@ export async function updateScore(score) {
     }
 }
 
+export async function exportLibraryAsPDF() {
+    if (isFetching.exportPdf) return;
+
+    isFetching.exportPdf = true;
+
+    try {
+        const { resp, body } = await apiExportLibraryAsPDF();
+        const normalizedResponse = normalizeResponse(resp);
+
+        if (handleGlobalApiError(normalizedResponse)) return;
+
+        const contentDisposition = resp.headers.get("Content-Disposition");
+
+        let filename = extractFileNameFromContentDisposition(contentDisposition);
+
+        if (!filename.endsWith(".pdf")) {
+            filename = "Notenbibliothek.pdf";
+        }
+
+        triggerFileDownload(body, filename);
+
+        addToast({
+            title: "Export erfolgreich",
+            subTitle: viewport.isMobile ? "" : "Die exportierte Notenbibliothek wurde erfolgreich heruntergeladen.",
+            type: "success"
+        });
+    } finally {
+        isFetching.exportPdf = false;
+    }
+}
+
 /**
  * Prepares a FormData object containing the core score metadata as JSON.
  *
@@ -438,6 +470,7 @@ function prepareScoreFormData(score) {
         type: score.type,
         voices: score.voices,
         voiceCount: score.voiceCount,
+        isMixedChoir: score.isMixedChoir,
         rev: score.rev
     };
 

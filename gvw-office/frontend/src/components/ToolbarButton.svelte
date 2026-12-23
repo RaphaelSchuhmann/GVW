@@ -51,11 +51,10 @@
         }
     });
 
-    const baseClasses = "flex items-center justify-center min-[768px]:text-dt-4 min-[470px]:text-dt-5 text-dt-6 duration-200 disabled:opacity-50 disabled:cursor-not-allowed";
+    const baseClasses = "flex items-center pl-4 pr-4 justify-center min-[768px]:text-dt-4 min-[470px]:text-dt-5 text-dt-6 duration-200 disabled:opacity-50 disabled:cursor-not-allowed";
 
     const typeClasses = {
         primary: `bg-gv-primary text-white hover:bg-gv-primary-hover ${paddingMap[padding]} ${width} ${marginMap[marginTop]}`,
-        contextMenu: `bg-transparent w-full pr-4 hover:bg-gv-hover-effect ${fontColorMap[fontColor]}`,
         delete: `bg-gv-semi-transparent-red text-gv-delete hover:bg-gv-semi-transparent-red-hover disabled:hover:bg-gv-semi-transparent-red-hover ${paddingMap[padding]} ${width} ${marginMap[marginTop]}`,
         secondary: `bg-white ring-2 ring-inset ring-gv-border hover:bg-gv-hover-effect ${paddingMap[padding]} ${width} ${marginMap[marginTop]} ${fontColorMap[fontColor]}`
     };

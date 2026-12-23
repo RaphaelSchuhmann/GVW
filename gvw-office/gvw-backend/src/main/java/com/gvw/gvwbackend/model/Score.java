@@ -28,6 +28,8 @@ public class Score {
   private int voiceCount;
   private List<File> files;
 
+  @Builder.Default private Boolean isMixedChoir = false;
+
   @Builder.Default
   @JsonProperty("doc_type")
   private final String docType = "score";

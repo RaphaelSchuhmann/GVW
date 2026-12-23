@@ -1,0 +1,8 @@
+<div xmlns:th="http://www.thymeleaf.org"
+     th:fragment="majorSection(section)">
+    <h1 th:text="${section.name}">Männerchor</h1>
+
+    <th:block th:each="subSection : ${section.subSections}">
+         <div th:replace="~{pdf/library/fragments/minorSection :: minorSection(${subSection})}"></div>
+    </th:block>
+</div>

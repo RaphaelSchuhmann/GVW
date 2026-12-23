@@ -198,7 +198,7 @@ public class EPWRService {
       mailService.sendMail(
           admin.getEmail(),
           "GVW-Office: Passwort zurückgesetzt",
-          "resetPassword",
+          "mail/resetPassword",
           Map.of("tempPassword", tempPw));
     }
   }
@@ -238,6 +238,6 @@ public class EPWRService {
     admins.forEach(
         admin ->
             mailService.sendMail(
-                admin.getEmail(), "Notfallzugang verwendet", "emergencyTokenUsed", Map.of()));
+                admin.getEmail(), "Notfallzugang verwendet", "mail/emergencyTokenUsed", Map.of()));
   }
 }

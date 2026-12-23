@@ -199,7 +199,8 @@ public class BugReportService {
    */
   private void sendEmailToAdmin(User admin) {
     try {
-      mailService.sendMail(admin.getEmail(), "GVW-Office: Neuer Bug gemeldet", "newBug", Map.of());
+      mailService.sendMail(
+          admin.getEmail(), "GVW-Office: Neuer Bug gemeldet", "mail/newBug", Map.of());
     } catch (Exception e) {
       log.error("Failed to send bug report notification to admin {}", e);
     }

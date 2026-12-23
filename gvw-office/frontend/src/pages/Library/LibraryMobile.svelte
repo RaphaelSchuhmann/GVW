@@ -1,5 +1,5 @@
 <script>
-    import { voiceMap, getLibraryCategories, addScore } from "../../services/libraryService.svelte";
+    import { voiceMap, getLibraryCategories, addScore, exportLibraryAsPDF } from "../../services/libraryService.svelte";
     import { user } from "../../stores/user.svelte.js";
     import { libraryStore } from "../../stores/library.svelte.js";
     import { appSettings } from "../../stores/appSettings.svelte.js";
@@ -23,6 +23,8 @@
     import Spinner from "../../components/Spinner.svelte";
     import ChipPicker from "../../components/ChipPicker.svelte";
     import EmptyState from "../../components/EmptyState.svelte";
+    import { viewport } from "../../stores/viewport.svelte.js";
+    import ToolbarButton from "../../components/ToolbarButton.svelte";
 
     // ==================
     // MODAL REFERENCES
@@ -181,7 +183,8 @@
 
         const score = {
             ...scoreInput,
-            voiceCount: scoreInput.voices.length
+            voiceCount: scoreInput.voices.length,
+            isMixedChoir: selectedChoirType === "Gemischterchor"
         };
 
         try {
@@ -192,6 +195,18 @@
 
         await fetchAndSetRaw();
         addScoreModal.hideModal();
+    }
+
+    let isExportingPDF = $state(false);
+
+    async function triggerPDFExport() {
+        isExportingPDF = true;
+
+        try {
+            await exportLibraryAsPDF();
+        } finally {
+            isExportingPDF = false;
+        }
     }
 
     let sidebarOpen = $state(false);
@@ -280,16 +295,17 @@
                     showSlot={false}></PageHeader>
 
         {#if user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor"}
-            <div class="flex flex-col items-center w-full gap-2 mt-5">
-                <Button type="primary" onclick={showCategoryModal}>
+            <div class="flex items-center w-full gap-2 mt-5">
+                <ToolbarButton type="primary" position="start" tooltip="Notenbibliothek als PDF exportieren" onclick={triggerPDFExport} disabled={isExportingPDF}>
+                    <span class="material-symbols-rounded min-[1100px]:text-icon-dt-4 text-icon-dt-5 mr-2">picture_as_pdf</span>
+                </ToolbarButton>
+                <ToolbarButton type="primary" position="center" tooltip="Kategorien der Notenbibliothek verwalten" onclick={showCategoryModal}>
                     <span
-                        class="material-symbols-rounded min-[1000px]:text-icon-dt-4 text-icon-dt-5 mr-2">discover_tune</span>
-                    <p class="min-[1000px]:text-dt-4 text-dt-5">Kategorien</p>
-                </Button>
-                <Button type="primary" onclick={showAddScoreModal}>
-                    <span class="material-symbols-rounded min-[1000px]:text-icon-dt-4 text-icon-dt-5 mr-2">add</span>
-                    <p class="min-[1000px]:text-dt-4 text-dt-5 text-nowrap">Noten hinzufügen</p>
-                </Button>
+                        class="material-symbols-rounded min-[1100px]:text-icon-dt-4 text-icon-dt-5 mr-2">discover_tune</span>
+                </ToolbarButton>
+                <ToolbarButton type="primary" position="end" tooltip="Neuen Noten Eintrag erstellen" onclick={showAddScoreModal}>
+                    <span class="material-symbols-rounded min-[1100px]:text-icon-dt-4 text-icon-dt-5 mr-2">add</span>
+                </ToolbarButton>
             </div>
         {/if}
 

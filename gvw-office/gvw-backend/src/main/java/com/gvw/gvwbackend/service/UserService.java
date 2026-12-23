@@ -219,7 +219,7 @@ public class UserService {
     mailService.sendMail(
         user.getEmail(),
         "GVW-Office: Temporäres Password",
-        "newUser",
+        "mail/newUser",
         Map.of("tempPassword", temporaryPassword));
     log.debug("New user email sent successfully");
 
@@ -300,7 +300,7 @@ public class UserService {
     mailService.sendMail(
         user.getEmail(),
         "GVW-Office: Passwort zurückgesetzt",
-        "resetPassword",
+        "mail/resetPassword",
         Map.of("tempPassword", temporaryPassword));
     log.info("Password reset completed successfully");
 

@@ -1,0 +1,8 @@
+<div xmlns:th="http://www.thymeleaf.org"
+     th:fragment="minorSection(section)">
+    <h2 th:text="${section.name}">A</h2>
+
+    <th:block th:each="score : ${section.scores}">
+        <div th:replace="~{pdf/library/fragments/scoreEntry :: scoreEntry(${score})}"></div>
+    </th:block>
+</div>
