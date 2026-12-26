@@ -190,7 +190,7 @@ public class DeploymentService {
    * Compares two deployments for display ordering: running deployments first, then scheduled
    * deployments by closest upcoming date, then cancelled/failed deployments, and finally finished
    * (successful) deployments. Within each group, deployments are ordered by their scheduled date
-   * and start time (ascending for scheduled, descending for the rest).
+   * (ascending for scheduled, descending for the rest).
    *
    * @param a The first deployment to compare.
    * @param b The second deployment to compare.
@@ -223,18 +223,26 @@ public class DeploymentService {
   }
 
   /**
-   * Compares two deployments by their scheduled date and start time.
+   * Compares two deployments by their scheduled date.
    *
    * @param a The first deployment.
    * @param b The second deployment.
-   * @return Comparison result of date then start time.
+   * @return Comparison result of the deployment dates.
    */
   private static int compareDeploymentDateTime(Deployment a, Deployment b) {
-    int dateComparison = a.getDate().compareTo(b.getDate());
-    if (dateComparison != 0) {
-      return dateComparison;
-    }
-    return a.getStartTime().compareTo(b.getStartTime());
+    return deploymentDate(a).compareTo(deploymentDate(b));
+  }
+
+  /**
+   * Extracts the calendar date of a deployment in UTC.
+   *
+   * @param deployment The deployment.
+   * @return The deployment's local date in UTC.
+   */
+  private static LocalDate deploymentDate(Deployment deployment) {
+    return OffsetDateTime.parse(deployment.getDate())
+        .atZoneSameInstant(ZoneOffset.UTC)
+        .toLocalDate();
   }
 
   /**
