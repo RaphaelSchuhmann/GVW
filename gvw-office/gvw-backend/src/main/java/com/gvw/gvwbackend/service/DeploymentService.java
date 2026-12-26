@@ -164,7 +164,10 @@ public class DeploymentService {
       return List.of();
     }
 
-    return deployments.stream()
+    List<Deployment> sortedDeployments =
+        deployments.stream().sorted(DeploymentService::compareDeployments).toList();
+
+    return sortedDeployments.stream()
         .map(
             m ->
                 new DeploymentResponseDTO(
@@ -181,6 +184,65 @@ public class DeploymentService {
                     m.getAppVersion(),
                     m.getUpdates()))
         .toList();
+  }
+
+  /**
+   * Compares two deployments for display ordering: running deployments first, then scheduled
+   * deployments by closest upcoming date, then cancelled/failed deployments, and finally finished
+   * (successful) deployments. Within each group, deployments are ordered by their scheduled date
+   * (ascending for scheduled, descending for the rest).
+   *
+   * @param a The first deployment to compare.
+   * @param b The second deployment to compare.
+   * @return A negative value if {@code a} should appear before {@code b}, positive if after.
+   */
+  private static int compareDeployments(Deployment a, Deployment b) {
+    int groupA = deploymentGroup(a.getStatus());
+    int groupB = deploymentGroup(b.getStatus());
+    if (groupA != groupB) {
+      return Integer.compare(groupA, groupB);
+    }
+
+    int dateComparison = compareDeploymentDateTime(a, b);
+    return a.getStatus() == DeploymentStatus.SCHEDULED ? dateComparison : -dateComparison;
+  }
+
+  /**
+   * Maps a deployment status to its display group rank.
+   *
+   * @param status The deployment status.
+   * @return 0 for running, 1 for scheduled, 2 for cancelled/failed, 3 for finished.
+   */
+  private static int deploymentGroup(DeploymentStatus status) {
+    return switch (status) {
+      case RUNNING -> 0;
+      case SCHEDULED -> 1;
+      case CANCELLED, FAILED -> 2;
+      case SUCCESSFUL -> 3;
+    };
+  }
+
+  /**
+   * Compares two deployments by their scheduled date.
+   *
+   * @param a The first deployment.
+   * @param b The second deployment.
+   * @return Comparison result of the deployment dates.
+   */
+  private static int compareDeploymentDateTime(Deployment a, Deployment b) {
+    return deploymentDate(a).compareTo(deploymentDate(b));
+  }
+
+  /**
+   * Extracts the calendar date of a deployment in UTC.
+   *
+   * @param deployment The deployment.
+   * @return The deployment's local date in UTC.
+   */
+  private static LocalDate deploymentDate(Deployment deployment) {
+    return OffsetDateTime.parse(deployment.getDate())
+        .atZoneSameInstant(ZoneOffset.UTC)
+        .toLocalDate();
   }
 
   /**
