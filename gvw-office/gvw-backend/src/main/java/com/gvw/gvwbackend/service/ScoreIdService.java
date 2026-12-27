@@ -3,13 +3,16 @@ package com.gvw.gvwbackend.service;
 import com.gvw.gvwbackend.exception.BadRequestException;
 import com.gvw.gvwbackend.exception.ErrorAction;
 import com.gvw.gvwbackend.exception.ErrorDomain;
+import com.gvw.gvwbackend.model.Score;
 import com.gvw.gvwbackend.model.ScoreIdCounter;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
-import java.util.OptionalInt;
+import java.util.*;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -74,7 +77,8 @@ public class ScoreIdService {
 
     String scoreIdChar = getScoreIdCharacterFromName(name, action);
 
-    ScoreIdCounter counter = dbService.findById("scoreId", scoreIdChar, ScoreIdCounter.class);
+    ScoreIdCounter counter =
+        dbService.findById("score_id_counters", scoreIdChar, ScoreIdCounter.class);
 
     if (counter == null) {
       Integer count = 1;
@@ -85,15 +89,68 @@ public class ScoreIdService {
     Integer newCount = counter.getCount() + 1;
     counter.setCount(newCount);
 
-    dbService.update("scoreId", counter.getId(), counter);
+    dbService.update("score_id_counters", counter.getId(), counter);
 
     log.debug("Generated new score id for name {}", name);
     return scoreIdChar + "%03d".formatted(newCount);
   }
 
   public void transferAllScoreIds() {
-    // TODO: Query all library documents and generate new score id counters based on existing score ids.
-    //       Use the highest count value as the current count number.
+    log.debug("Starting transfer of all score ids");
+    List<Score> scores = dbService.findAll("library", Score.class);
+
+    if (scores == null || scores.isEmpty()) {
+      return;
+    }
+
+    List<ScoreIdCounter> existingCounters =
+        dbService.findAll("score_id_counters", ScoreIdCounter.class);
+
+    if (existingCounters != null && !existingCounters.isEmpty()) {
+      log.debug("Transferring score ids: no action required, database is already populated");
+      return;
+    }
+
+    List<String> scoreIds =
+        scores.stream().map(Score::getScoreId).filter(Objects::nonNull).toList();
+
+    Pattern scoreIdPattern = Pattern.compile("^(\\p{L})(\\d+)$");
+
+    Map<String, Integer> maxByPrefix = new HashMap<>();
+    if (scoreIds.isEmpty()) {
+      log.warn("No score ids found while transferring score ids");
+      return;
+    }
+
+    for (String id : scoreIds) {
+      Matcher matcher = scoreIdPattern.matcher(id.trim());
+      if (!matcher.matches()) {
+        log.warn("Found invalid score id {}", id.trim());
+        continue;
+      }
+
+      String prefix = matcher.group(1).toUpperCase(Locale.ROOT);
+      int count = Integer.parseInt(matcher.group(2));
+
+      maxByPrefix.merge(prefix, count, Math::max);
+    }
+
+    int failures = 0;
+    for (Map.Entry<String, Integer> entry : maxByPrefix.entrySet()) {
+      try {
+        log.debug(
+            "Initializing new counter for character {} with count {}",
+            entry.getKey(),
+            entry.getValue());
+        initializeNewScoreIdCounter(entry.getKey(), entry.getValue(), ErrorAction.UTILITY);
+      } catch (Exception ex) {
+        failures++;
+        log.error("Failed to initialize new counter for {}", entry.getKey(), ex);
+      }
+    }
+    if (failures > 0) {
+      throw new IllegalStateException("Failed to initialize " + failures + " score ID counters");
+    }
   }
 
   private void initializeNewScoreIdCounter(String character, Integer count, ErrorAction action) {
@@ -106,7 +163,7 @@ public class ScoreIdService {
     ScoreIdCounter counter =
         ScoreIdCounter.builder().id(character).letter(character).count(count).build();
 
-    dbService.insert("scoreId", counter);
+    dbService.insert("score_id_counters", counter);
   }
 
   private String getScoreIdCharacterFromName(String name, ErrorAction action) {
@@ -114,16 +171,30 @@ public class ScoreIdService {
       throw new BadRequestException(String.valueOf(ErrorDomain.LIBRARY.createCode(action, 400)));
     }
 
-    OptionalInt first = findFirstValidLetter(name, action);
+    OptionalInt first = findFirstValidLetter(name);
     if (first.isPresent()) {
-      return new String(Character.toChars(first.getAsInt()));
+      return toSingleCharacterUpperCase(first.getAsInt());
     }
 
     log.debug("No valid character found in score name {}", name);
     throw new BadRequestException(String.valueOf(ErrorDomain.LIBRARY.createCode(action, 400)));
   }
 
-  private OptionalInt findFirstValidLetter(String input, ErrorAction action) {
+  private OptionalInt findFirstValidLetter(String input) {
     return input.codePoints().filter(Character::isLetter).findFirst();
+  }
+
+  private String toSingleCharacterUpperCase(int codePoint) {
+    return switch (codePoint) {
+      case 'ä', 'Ä' -> "A";
+      case 'ö', 'Ö' -> "O";
+      case 'ü', 'Ü' -> "U";
+      case 'ß', 'ẞ' -> "S";
+      default -> {
+        String original = Character.toString(codePoint);
+        String upper = original.toUpperCase(Locale.ROOT);
+        yield upper.codePointCount(0, upper.length()) == 1 ? upper : original;
+      }
+    };
   }
 }

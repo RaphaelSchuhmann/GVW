@@ -437,7 +437,15 @@ public class LibraryService {
       return "#";
     }
 
-    return scoreId.trim().substring(0, 1).toUpperCase(Locale.GERMANY);
+    String key = scoreId.trim().substring(0, 1);
+
+    return switch (key) {
+      case "Ä", "ä" -> "A";
+      case "Ö", "ö" -> "O";
+      case "Ü", "ü" -> "U";
+      case "ß", "ẞ" -> "S";
+      default -> key.toUpperCase(Locale.GERMANY);
+    };
   }
 
   /**

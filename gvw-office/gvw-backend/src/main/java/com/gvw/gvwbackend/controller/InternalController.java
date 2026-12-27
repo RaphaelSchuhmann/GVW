@@ -46,6 +46,6 @@ public class InternalController {
   // - Remove count param from initializeNewScoreIdCounter()
   @GetMapping("/initializeScoreIds")
   public void initScoreIds() {
-
+    scoreIdService.transferAllScoreIds();
   }
 }
