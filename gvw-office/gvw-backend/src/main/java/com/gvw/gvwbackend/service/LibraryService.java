@@ -170,17 +170,18 @@ public class LibraryService {
    * @throws RuntimeException if creation fails internally
    */
   public void createScore(AddScoreRequestDTO request, List<MultipartFile> files) {
-    if (existsInLibrary(request.title(), request.artist())) {
+    if (existsInLibrary(request.title(), request.artist(), request.isMixedChoir())) {
       throw new ConflictException(
           String.valueOf(ErrorDomain.LIBRARY.createCode(ErrorAction.CREATE, 409)));
     }
 
     List<File> metaList = new ArrayList<>();
+    String scoreId = null;
     try {
       log.debug("Generating new score id");
       CompletableFuture<String> future =
           scoreIdService.enqueueScoreIdRequest(request.title(), ErrorAction.CREATE);
-      String scoreId = future.get(10, TimeUnit.SECONDS);
+      scoreId = future.get(10, TimeUnit.SECONDS);
 
       log.debug("Storing score files");
       metaList = fileUtils.storeFiles(files, scoresDir, ErrorDomain.LIBRARY, ErrorAction.CREATE);
@@ -202,8 +203,13 @@ public class LibraryService {
 
       sseService.sendRefresh("SCORES");
     } catch (Exception e) {
-      for (File orphan : metaList) {
-        fileUtils.deleteFile(orphan.getId() + "." + orphan.getExtension(), scoresDir);
+      if (isScoreCommitted(scoreId)) {
+        log.warn(
+            "Score {} was committed despite the failed create request; keeping its files", scoreId);
+      } else {
+        for (File orphan : metaList) {
+          fileUtils.deleteFile(orphan.getId() + "." + orphan.getExtension(), scoresDir);
+        }
       }
 
       if (e instanceof ConflictException)
@@ -215,6 +221,31 @@ public class LibraryService {
       }
       throw new RuntimeException(
           String.valueOf(ErrorDomain.LIBRARY.createCode(ErrorAction.CREATE, 500)), e);
+    }
+  }
+
+  /**
+   * Checks whether a score document with the given score ID was committed to the library.
+   *
+   * <p>Used to reconcile uncertain insert outcomes (e.g. a timed-out CouchDB request): if the
+   * document exists, its files must be preserved. Returns {@code true} when the lookup itself
+   * fails, since the commit status is then unknown and deleting files could break a stored score.
+   *
+   * @param scoreId the generated score identifier
+   * @return true if a committed score exists or the commit status cannot be determined
+   */
+  private boolean isScoreCommitted(String scoreId) {
+    if (scoreId == null || scoreId.isBlank()) {
+      return false;
+    }
+
+    try {
+      Map<String, Object> query = Map.of("selector", Map.of("scoreId", scoreId));
+      List<Score> result = dbService.findByQuery("library", query, Score.class);
+      return result != null && !result.isEmpty();
+    } catch (Exception ex) {
+      log.warn("Failed to verify commit status of score {}", scoreId, ex);
+      return true;
     }
   }
 
@@ -422,10 +453,12 @@ public class LibraryService {
    *
    * @param title score title
    * @param artist score artist
+   * @param isMixedChoir score flag indicating whether it is for a mixed choir or mens choir
    * @return true if an identical score already exists
    */
-  private boolean existsInLibrary(String title, String artist) {
-    Map<String, Object> query = Map.of("selector", Map.of("title", title, "artist", artist));
+  private boolean existsInLibrary(String title, String artist, boolean isMixedChoir) {
+    Map<String, Object> query =
+        Map.of("selector", Map.of("title", title, "artist", artist, "isMixedChoir", isMixedChoir));
     List<Score> result = dbService.findByQuery("library", query, Score.class);
 
     return result != null && !result.isEmpty();

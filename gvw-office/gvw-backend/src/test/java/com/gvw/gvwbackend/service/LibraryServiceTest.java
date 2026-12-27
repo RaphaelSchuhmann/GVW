@@ -10,6 +10,7 @@ import com.gvw.gvwbackend.dto.response.FullScoreResponseDTO;
 import com.gvw.gvwbackend.dto.response.ScoreResponseDTO;
 import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.model.AppSettings;
+import com.gvw.gvwbackend.model.File;
 import com.gvw.gvwbackend.model.Score;
 import com.gvw.gvwbackend.model.helper.LibraryData;
 import com.gvw.gvwbackend.model.helper.LibrarySection;
@@ -148,7 +149,35 @@ class LibraryServiceTest {
 
     when(dbService.findByQuery(
             "library",
-            Map.of("selector", Map.of("title", "New Score", "artist", "New Artist")),
+            Map.of(
+                "selector",
+                Map.of("title", "New Score", "artist", "New Artist", "isMixedChoir", false)),
+            Score.class))
+        .thenReturn(List.of());
+    when(scoreIdService.enqueueScoreIdRequest(eq("New Score"), any())).thenReturn(future);
+    when(fileUtils.storeFiles(
+            isNull(), eq("./api-data/scores"), eq(ErrorDomain.LIBRARY), eq(ErrorAction.CREATE)))
+        .thenReturn(List.of());
+
+    libraryService.createScore(request, null);
+
+    verify(dbService).insert(eq("library"), any(Score.class));
+    verify(sseService).sendRefresh("SCORES");
+  }
+
+  @Test
+  void createScore_DifferentChoirType_NotDuplicate() {
+    AddScoreRequestDTO request =
+        new AddScoreRequestDTO("New Score", "New Artist", "SATB", List.of("Soprano"), true, 1);
+
+    CompletableFuture<String> future = new CompletableFuture<>();
+    future.complete("N001");
+
+    when(dbService.findByQuery(
+            "library",
+            Map.of(
+                "selector",
+                Map.of("title", "New Score", "artist", "New Artist", "isMixedChoir", true)),
             Score.class))
         .thenReturn(List.of());
     when(scoreIdService.enqueueScoreIdRequest(eq("New Score"), any())).thenReturn(future);
@@ -168,11 +197,99 @@ class LibraryServiceTest {
         new AddScoreRequestDTO("Test Score", "Test Artist", "SATB", List.of("Soprano"), false, 1);
     when(dbService.findByQuery(
             "library",
-            Map.of("selector", Map.of("title", "Test Score", "artist", "Test Artist")),
+            Map.of(
+                "selector",
+                Map.of("title", "Test Score", "artist", "Test Artist", "isMixedChoir", false)),
             Score.class))
         .thenReturn(List.of(score));
 
     assertThrows(ConflictException.class, () -> libraryService.createScore(request, null));
+  }
+
+  @Test
+  void createScore_ScoreIdRejected_ThrowsBadRequest() {
+    AddScoreRequestDTO request =
+        new AddScoreRequestDTO("New Score", "New Artist", "SATB", List.of("Soprano"), false, 1);
+
+    CompletableFuture<String> future = new CompletableFuture<>();
+    future.completeExceptionally(new BadRequestException("4000000"));
+
+    when(dbService.findByQuery(
+            "library",
+            Map.of(
+                "selector",
+                Map.of("title", "New Score", "artist", "New Artist", "isMixedChoir", false)),
+            Score.class))
+        .thenReturn(List.of());
+    when(scoreIdService.enqueueScoreIdRequest(eq("New Score"), any())).thenReturn(future);
+
+    assertThrows(BadRequestException.class, () -> libraryService.createScore(request, null));
+  }
+
+  @Test
+  void createScore_InsertFailsButScoreCommitted_KeepsFiles() {
+    AddScoreRequestDTO request =
+        new AddScoreRequestDTO("New Score", "New Artist", "SATB", List.of("Soprano"), false, 1);
+
+    CompletableFuture<String> future = new CompletableFuture<>();
+    future.complete("N001");
+
+    File storedFile = File.builder().id("file-1").extension("pdf").build();
+
+    when(dbService.findByQuery(
+            "library",
+            Map.of(
+                "selector",
+                Map.of("title", "New Score", "artist", "New Artist", "isMixedChoir", false)),
+            Score.class))
+        .thenReturn(List.of());
+    when(dbService.findByQuery(
+            "library", Map.of("selector", Map.of("scoreId", "N001")), Score.class))
+        .thenReturn(List.of(score));
+    when(scoreIdService.enqueueScoreIdRequest(eq("New Score"), any())).thenReturn(future);
+    when(fileUtils.storeFiles(
+            isNull(), eq("./api-data/scores"), eq(ErrorDomain.LIBRARY), eq(ErrorAction.CREATE)))
+        .thenReturn(List.of(storedFile));
+    doThrow(new RuntimeException("timeout"))
+        .when(dbService)
+        .insert(eq("library"), any(Score.class));
+
+    assertThrows(RuntimeException.class, () -> libraryService.createScore(request, null));
+
+    verify(fileUtils, never()).deleteFile(anyString(), anyString());
+  }
+
+  @Test
+  void createScore_InsertFailsAndScoreNotCommitted_DeletesFiles() {
+    AddScoreRequestDTO request =
+        new AddScoreRequestDTO("New Score", "New Artist", "SATB", List.of("Soprano"), false, 1);
+
+    CompletableFuture<String> future = new CompletableFuture<>();
+    future.complete("N001");
+
+    File storedFile = File.builder().id("file-1").extension("pdf").build();
+
+    when(dbService.findByQuery(
+            "library",
+            Map.of(
+                "selector",
+                Map.of("title", "New Score", "artist", "New Artist", "isMixedChoir", false)),
+            Score.class))
+        .thenReturn(List.of());
+    when(dbService.findByQuery(
+            "library", Map.of("selector", Map.of("scoreId", "N001")), Score.class))
+        .thenReturn(List.of());
+    when(scoreIdService.enqueueScoreIdRequest(eq("New Score"), any())).thenReturn(future);
+    when(fileUtils.storeFiles(
+            isNull(), eq("./api-data/scores"), eq(ErrorDomain.LIBRARY), eq(ErrorAction.CREATE)))
+        .thenReturn(List.of(storedFile));
+    doThrow(new RuntimeException("timeout"))
+        .when(dbService)
+        .insert(eq("library"), any(Score.class));
+
+    assertThrows(RuntimeException.class, () -> libraryService.createScore(request, null));
+
+    verify(fileUtils).deleteFile("file-1.pdf", "./api-data/scores");
   }
 
   @Test
