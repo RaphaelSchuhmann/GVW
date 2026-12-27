@@ -64,8 +64,7 @@ public class DashboardService {
   }
 
   /**
-   * Loads and aggregates all data required for the admin dashboard view with the exception of
-   * changelogs.
+   * Loads and aggregates all data required for the admin dashboard view.
    *
    * <p>This method intentionally returns summary information instead of full documents to avoid
    * sending unnecessary data to the frontend.
@@ -126,8 +125,11 @@ public class DashboardService {
             .count();
 
     List<Deployment> deployments = dbService.findAll("deployments", Deployment.class);
+    List<Deployment> sortedDeployments =
+        deployments.stream().sorted(DeploymentService::compareDeployments).toList();
+
     List<Map<String, String>> deploymentResponse =
-        deployments.stream()
+        sortedDeployments.stream()
             .map(
                 m ->
                     Map.of(

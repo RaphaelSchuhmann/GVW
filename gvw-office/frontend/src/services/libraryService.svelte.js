@@ -483,7 +483,6 @@ function prepareScoreFormData(score) {
 
     const scoreData = {
         id: score.id, // Will be undefined for new scores, which is fine
-        scoreId: score.scoreId,
         title: score.title,
         artist: score.artist,
         type: score.type,

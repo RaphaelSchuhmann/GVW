@@ -196,7 +196,7 @@ public class DeploymentService {
    * @param b The second deployment to compare.
    * @return A negative value if {@code a} should appear before {@code b}, positive if after.
    */
-  private static int compareDeployments(Deployment a, Deployment b) {
+  public static int compareDeployments(Deployment a, Deployment b) {
     int groupA = deploymentGroup(a.getStatus());
     int groupB = deploymentGroup(b.getStatus());
     if (groupA != groupB) {
