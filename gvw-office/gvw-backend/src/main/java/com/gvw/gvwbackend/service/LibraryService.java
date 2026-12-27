@@ -17,6 +17,9 @@ import com.gvw.gvwbackend.util.FileUtils;
 import com.gvw.gvwbackend.util.PDFGenerator;
 import java.text.Collator;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +48,7 @@ public class LibraryService {
   private final FileUtils fileUtils;
   private final PDFGenerator pdfGenerator;
   private final TemplateEngine templateEngine;
+  private final ScoreIdService scoreIdService;
 
   private static final Collator germanCollator = createGermanCollator();
 
@@ -67,13 +71,15 @@ public class LibraryService {
       FileUtils fileUtils,
       PDFGenerator pdfGenerator,
       TemplateEngine templateEngine,
-      AppSettingsService appSettingsService) {
+      AppSettingsService appSettingsService,
+      ScoreIdService scoreIdService) {
     this.dbService = dbService;
     this.sseService = sseService;
     this.fileUtils = fileUtils;
     this.templateEngine = templateEngine;
     this.pdfGenerator = pdfGenerator;
     this.appSettingsService = appSettingsService;
+    this.scoreIdService = scoreIdService;
   }
 
   /**
@@ -164,20 +170,24 @@ public class LibraryService {
    * @throws RuntimeException if creation fails internally
    */
   public void createScore(AddScoreRequestDTO request, List<MultipartFile> files) {
-    if (existsInLibrary(request.scoreId(), request.title(), request.artist())) {
+    if (existsInLibrary(request.title(), request.artist())) {
       throw new ConflictException(
           String.valueOf(ErrorDomain.LIBRARY.createCode(ErrorAction.CREATE, 409)));
     }
 
     List<File> metaList = new ArrayList<>();
     try {
+      log.debug("Generating new score id");
+      CompletableFuture<String> future = scoreIdService.enqueueScoreIdRequest(request.title(), ErrorAction.CREATE);
+      String scoreId = future.get(10, TimeUnit.SECONDS);
+
       log.debug("Storing score files");
       metaList = fileUtils.storeFiles(files, scoresDir, ErrorDomain.LIBRARY, ErrorAction.CREATE);
       log.debug("Score files stored successfully");
 
       Score score =
           Score.builder()
-              .scoreId(request.scoreId())
+              .scoreId(scoreId)
               .title(request.title())
               .artist(request.artist())
               .type(request.type())
@@ -274,7 +284,6 @@ public class LibraryService {
 
       score.setRev(request.rev());
       score.setFiles(updatedFileList);
-      score.setScoreId(request.scoreId());
       score.setTitle(request.title());
       score.setArtist(request.artist());
       score.setType(request.type());
@@ -406,14 +415,13 @@ public class LibraryService {
   /**
    * Checks whether a score with the given identifying metadata already exists.
    *
-   * @param scoreId external score identifier
    * @param title score title
    * @param artist score artist
    * @return true if an identical score already exists
    */
-  private boolean existsInLibrary(String scoreId, String title, String artist) {
+  private boolean existsInLibrary(String title, String artist) {
     Map<String, Object> query =
-        Map.of("selector", Map.of("scoreId", scoreId, "title", title, "artist", artist));
+        Map.of("selector", Map.of("title", title, "artist", artist));
     List<Score> result = dbService.findByQuery("library", query, Score.class);
 
     return result != null && !result.isEmpty();

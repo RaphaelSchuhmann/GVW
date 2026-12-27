@@ -22,6 +22,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,6 +52,8 @@ class LibraryServiceTest {
   @Mock private TemplateEngine templateEngine;
 
   @Mock private AppSettingsService appSettingsService;
+
+  @Mock private ScoreIdService scoreIdService;
 
   @InjectMocks private LibraryService libraryService;
 
@@ -139,14 +143,19 @@ class LibraryServiceTest {
   void createScore_Success() {
     AddScoreRequestDTO request =
         new AddScoreRequestDTO(
-            "SCORE-002", "New Score", "New Artist", "SATB", List.of("Soprano"), false, 1);
+            "New Score", "New Artist", "SATB", List.of("Soprano"), false, 1);
+
+    CompletableFuture<String> future = new CompletableFuture<>();
+    future.complete("N001");
+
     when(dbService.findByQuery(
             "library",
             Map.of(
                 "selector",
-                Map.of("scoreId", "SCORE-002", "title", "New Score", "artist", "New Artist")),
+                Map.of("title", "New Score", "artist", "New Artist")),
             Score.class))
         .thenReturn(List.of());
+    when(scoreIdService.enqueueScoreIdRequest(eq("New Score"), any())).thenReturn(future);
     when(fileUtils.storeFiles(
             isNull(), eq("./api-data/scores"), eq(ErrorDomain.LIBRARY), eq(ErrorAction.CREATE)))
         .thenReturn(List.of());
@@ -161,12 +170,12 @@ class LibraryServiceTest {
   void createScore_Duplicate_ThrowsConflict() {
     AddScoreRequestDTO request =
         new AddScoreRequestDTO(
-            "SCORE-001", "Test Score", "Test Artist", "SATB", List.of("Soprano"), false, 1);
+            "Test Score", "Test Artist", "SATB", List.of("Soprano"), false, 1);
     when(dbService.findByQuery(
             "library",
             Map.of(
                 "selector",
-                Map.of("scoreId", "SCORE-001", "title", "Test Score", "artist", "Test Artist")),
+                Map.of("title", "Test Score", "artist", "Test Artist")),
             Score.class))
         .thenReturn(List.of(score));
 
@@ -200,7 +209,6 @@ class LibraryServiceTest {
     UpdateScoreRequestDTO request =
         new UpdateScoreRequestDTO(
             "score-1",
-            "SCORE-001",
             "Updated Title",
             "Test Artist",
             "SATB",
@@ -222,7 +230,6 @@ class LibraryServiceTest {
     UpdateScoreRequestDTO request =
         new UpdateScoreRequestDTO(
             "non-existent",
-            "SCORE-001",
             "Title",
             "Artist",
             "SATB",

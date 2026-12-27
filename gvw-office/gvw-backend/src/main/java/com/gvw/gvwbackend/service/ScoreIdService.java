@@ -15,6 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 
 record ScoreIdRequest(String scoreName, ErrorAction action, CompletableFuture<String> result) {}
 
@@ -77,13 +78,16 @@ public class ScoreIdService {
 
     String scoreIdChar = getScoreIdCharacterFromName(name, action);
 
-    ScoreIdCounter counter =
-        dbService.findById("score_id_counters", scoreIdChar, ScoreIdCounter.class);
+    ScoreIdCounter counter;
+    try {
+      counter = dbService.findById("score_id_counters", scoreIdChar, ScoreIdCounter.class);
+    } catch (HttpClientErrorException.NotFound ex) {
+      log.debug("No counter found for char {}. Creating a new counter.", scoreIdChar);
+      return createNewScoreIdCounter(scoreIdChar, action);
+    }
 
     if (counter == null) {
-      Integer count = 1;
-      initializeNewScoreIdCounter(scoreIdChar, count, action);
-      return scoreIdChar + "%03d".formatted(count);
+      return createNewScoreIdCounter(scoreIdChar, action);
     }
 
     Integer newCount = counter.getCount() + 1;
@@ -151,6 +155,12 @@ public class ScoreIdService {
     if (failures > 0) {
       throw new IllegalStateException("Failed to initialize " + failures + " score ID counters");
     }
+  }
+
+  private String createNewScoreIdCounter(String character, ErrorAction action) {
+    Integer count = 1;
+    initializeNewScoreIdCounter(character, count, action);
+    return character + "%03d".formatted(count);
   }
 
   private void initializeNewScoreIdCounter(String character, Integer count, ErrorAction action) {
