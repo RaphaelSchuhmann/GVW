@@ -4,6 +4,7 @@ import com.gvw.gvwbackend.dto.response.AdminDashboardResponseDTO;
 import com.gvw.gvwbackend.dto.response.DashboardMemberSummaryDTO;
 import com.gvw.gvwbackend.dto.response.DashboardResponseDTO;
 import com.gvw.gvwbackend.model.*;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -47,14 +48,14 @@ public class DashboardService {
    * @return aggregated dashboard data
    */
   public DashboardResponseDTO getUserDashboardData() {
-    List<Member> members = dbService.findAll("members", Member.class);
+    List<Member> members = dbService.findAll(Database.MEMBERS, Member.class);
     List<DashboardMemberSummaryDTO> responseMemberData =
         members.stream()
             .map(m -> new DashboardMemberSummaryDTO(m.getStatus().getValue(), m.getVoice()))
             .toList();
 
-    List<Event> events = dbService.findAll("events", Event.class);
-    List<Score> scores = dbService.findAll("library", Score.class);
+    List<Event> events = dbService.findAll(Database.EVENTS, Event.class);
+    List<Score> scores = dbService.findAll(Database.LIBRARY, Score.class);
 
     return new DashboardResponseDTO(
         responseMemberData,
@@ -72,12 +73,12 @@ public class DashboardService {
    * @return aggregated admin dashboard data
    */
   public AdminDashboardResponseDTO getAdminDashboardData() {
-    List<UserFeedback> feedbacks = dbService.findAll("feedbacks", UserFeedback.class);
+    List<UserFeedback> feedbacks = dbService.findAll(Database.FEEDBACKS, UserFeedback.class);
 
     double averageSentiment =
         feedbacks.stream().mapToInt(UserFeedback::getSentiment).average().orElse(0.0);
 
-    List<BugReport> bugReports = dbService.findAll("bug_reports", BugReport.class);
+    List<BugReport> bugReports = dbService.findAll(Database.BUG_REPORTS, BugReport.class);
 
     Optional<String> mostUsedHashOptional =
         bugReports.stream()
@@ -96,7 +97,7 @@ public class DashboardService {
       mostUsedHash = mostUsedHashOptional.get();
     }
 
-    List<User> users = dbService.findAll("users", User.class);
+    List<User> users = dbService.findAll(Database.USERS, User.class);
 
     // Collect non-empty memberIds
     Set<String> memberIds =
@@ -111,7 +112,7 @@ public class DashboardService {
             ? Set.of()
             : dbService
                 .findByQuery(
-                    "members",
+                    Database.MEMBERS,
                     Map.of("selector", Map.of("_id", Map.of("$in", memberIds))),
                     Member.class)
                 .stream()
@@ -124,7 +125,7 @@ public class DashboardService {
             .filter(m -> m == null || m.isBlank() || !existingMemberIds.contains(m))
             .count();
 
-    List<Deployment> deployments = dbService.findAll("deployments", Deployment.class);
+    List<Deployment> deployments = dbService.findAll(Database.DEPLOYMENTS, Deployment.class);
     List<Deployment> sortedDeployments =
         deployments.stream().sorted(DeploymentService::compareDeployments).toList();
 

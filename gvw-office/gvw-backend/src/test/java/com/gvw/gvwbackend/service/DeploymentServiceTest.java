@@ -18,6 +18,7 @@ import com.gvw.gvwbackend.model.DeploymentStatus;
 import com.gvw.gvwbackend.model.Migration;
 import com.gvw.gvwbackend.model.MigrationAction;
 import com.gvw.gvwbackend.model.deploymentSystem.HealthStatus;
+import com.gvw.gvwbackend.model.helper.Database;
 import com.gvw.gvwbackend.model.helper.GVWHttpResponse;
 import com.gvw.gvwbackend.state.MaintenanceState;
 import com.gvw.gvwbackend.util.*;
@@ -74,7 +75,8 @@ class DeploymentServiceTest {
 
   @Test
   void getTodayDeployments_NullDeployments_ReturnsEmptyList() {
-    when(dbService.findByQuery(anyString(), anyMap(), eq(Deployment.class))).thenReturn(null);
+    when(dbService.findByQuery(any(Database.class), anyMap(), eq(Deployment.class)))
+        .thenReturn(null);
 
     List<String> result = deploymentService.getTodayDeployments();
 
@@ -83,7 +85,8 @@ class DeploymentServiceTest {
 
   @Test
   void getTodayDeployments_EmptyDeployments_ReturnsEmptyList() {
-    when(dbService.findByQuery(anyString(), anyMap(), eq(Deployment.class))).thenReturn(List.of());
+    when(dbService.findByQuery(any(Database.class), anyMap(), eq(Deployment.class)))
+        .thenReturn(List.of());
 
     List<String> result = deploymentService.getTodayDeployments();
 
@@ -99,7 +102,7 @@ class DeploymentServiceTest {
             .endTime(LocalTime.now(fixedClock).plusHours(2))
             .build();
 
-    when(dbService.findByQuery(anyString(), anyMap(), eq(Deployment.class)))
+    when(dbService.findByQuery(any(Database.class), anyMap(), eq(Deployment.class)))
         .thenReturn(List.of(deployment));
 
     List<String> result = deploymentService.getTodayDeployments();
@@ -117,7 +120,7 @@ class DeploymentServiceTest {
             .endTime(LocalTime.now(fixedClock).plusHours(2))
             .build();
 
-    when(dbService.findByQuery(anyString(), anyMap(), eq(Deployment.class)))
+    when(dbService.findByQuery(any(Database.class), anyMap(), eq(Deployment.class)))
         .thenReturn(List.of(deployment));
 
     List<String> result = deploymentService.getTodayDeployments();
@@ -134,7 +137,7 @@ class DeploymentServiceTest {
             .endTime(LocalTime.now(fixedClock).plusHours(1))
             .build();
 
-    when(dbService.findByQuery(anyString(), anyMap(), eq(Deployment.class)))
+    when(dbService.findByQuery(any(Database.class), anyMap(), eq(Deployment.class)))
         .thenReturn(List.of(deployment));
 
     List<String> result = deploymentService.getTodayDeployments();
@@ -144,7 +147,7 @@ class DeploymentServiceTest {
 
   @Test
   void getAllDeployments_NullDeployments_ReturnsEmptyList() {
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(null);
+    when(dbService.findAll(any(Database.class), eq(Deployment.class))).thenReturn(null);
 
     List<DeploymentResponseDTO> result = deploymentService.getAllDeployments();
 
@@ -153,7 +156,7 @@ class DeploymentServiceTest {
 
   @Test
   void getAllDeployments_EmptyDeployments_ReturnsEmptyList() {
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of());
+    when(dbService.findAll(any(Database.class), eq(Deployment.class))).thenReturn(List.of());
 
     List<DeploymentResponseDTO> result = deploymentService.getAllDeployments();
 
@@ -177,7 +180,8 @@ class DeploymentServiceTest {
             .updates(List.of())
             .build();
 
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of(deployment));
+    when(dbService.findAll(any(Database.class), eq(Deployment.class)))
+        .thenReturn(List.of(deployment));
 
     List<DeploymentResponseDTO> result = deploymentService.getAllDeployments();
 
@@ -203,7 +207,7 @@ class DeploymentServiceTest {
             .updates(List.of())
             .build();
 
-    when(dbService.findById(anyString(), eq("test-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("test-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     DeploymentResponseDTO result = deploymentService.getDeployment("test-id");
@@ -224,7 +228,8 @@ class DeploymentServiceTest {
 
   @Test
   void getDeployment_NotFound_ThrowsNotFoundException() {
-    when(dbService.findById(anyString(), eq("test-id"), eq(Deployment.class))).thenReturn(null);
+    when(dbService.findById(any(Database.class), eq("test-id"), eq(Deployment.class)))
+        .thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> deploymentService.getDeployment("test-id"));
   }
@@ -238,7 +243,7 @@ class DeploymentServiceTest {
             .status(DeploymentStatus.SCHEDULED)
             .build();
 
-    when(dbService.findById(anyString(), eq("test-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("test-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     assertDoesNotThrow(() -> deploymentService.checkDeployment("test-id"));
@@ -251,7 +256,8 @@ class DeploymentServiceTest {
 
   @Test
   void checkDeployment_NotFound_ThrowsNotFoundException() {
-    when(dbService.findById(anyString(), eq("test-id"), eq(Deployment.class))).thenReturn(null);
+    when(dbService.findById(any(Database.class), eq("test-id"), eq(Deployment.class)))
+        .thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> deploymentService.checkDeployment("test-id"));
   }
@@ -262,7 +268,7 @@ class DeploymentServiceTest {
         new AddDeploymentRequestDTO(
             "Test", "1.0.0", "2024-01-01T00:00:00Z", LocalTime.of(10, 0), LocalTime.of(11, 0));
 
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of());
+    when(dbService.findAll(any(Database.class), eq(Deployment.class))).thenReturn(List.of());
     when(deploymentValidator.isTodayAndAlreadyStarted(anyString(), any(LocalTime.class)))
         .thenReturn(true);
 
@@ -275,7 +281,7 @@ class DeploymentServiceTest {
         new AddDeploymentRequestDTO(
             "Test", "1.0.0", "2024-01-01T00:00:00Z", LocalTime.of(10, 0), LocalTime.of(11, 0));
 
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of());
+    when(dbService.findAll(any(Database.class), eq(Deployment.class))).thenReturn(List.of());
     when(deploymentValidator.isTodayAndAlreadyStarted(anyString(), any(LocalTime.class)))
         .thenReturn(false);
     when(deploymentValidator.hasOverlap(
@@ -291,7 +297,7 @@ class DeploymentServiceTest {
         new AddDeploymentRequestDTO(
             "Test", "1.0.0", "2024-01-01T00:00:00Z", LocalTime.of(10, 0), LocalTime.of(11, 0));
 
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of());
+    when(dbService.findAll(any(Database.class), eq(Deployment.class))).thenReturn(List.of());
     when(deploymentValidator.isTodayAndAlreadyStarted(anyString(), any(LocalTime.class)))
         .thenReturn(false);
     when(deploymentValidator.hasOverlap(
@@ -301,7 +307,7 @@ class DeploymentServiceTest {
 
     deploymentService.addDeployment(request);
 
-    verify(dbService).insert(eq("deployments"), any(Deployment.class));
+    verify(dbService).insert(eq(Database.DEPLOYMENTS), any(Deployment.class));
     verify(sseService).sendRefresh("DEPLOYMENTS");
   }
 
@@ -335,7 +341,7 @@ class DeploymentServiceTest {
     when(migrationValidator.areMigrationFieldsValid(
             any(MigrationAction.class), anyString(), any(), any()))
         .thenReturn(true);
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
     when(migrationValidator.validateMigrationSequence(anyList(), any(Migration.class)))
         .thenReturn(MigrationValidator.ValidationResult.invalid("Conflict"));
@@ -360,7 +366,7 @@ class DeploymentServiceTest {
     when(migrationValidator.areMigrationFieldsValid(
             any(MigrationAction.class), anyString(), any(), any()))
         .thenReturn(true);
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
     // Stub the validation sequence so it doesn't return null
     when(migrationValidator.validateMigrationSequence(anyList(), any(Migration.class)))
@@ -369,7 +375,7 @@ class DeploymentServiceTest {
     deploymentService.addMigration(request);
 
     assertEquals(1, deployment.getMigrations().size());
-    verify(dbService).update(eq("deployments"), eq("dep-id"), any(Deployment.class));
+    verify(dbService).update(eq(Database.DEPLOYMENTS), eq("dep-id"), any(Deployment.class));
   }
 
   @Test
@@ -384,11 +390,11 @@ class DeploymentServiceTest {
     when(migrationValidator.areMigrationFieldsValid(
             any(MigrationAction.class), anyString(), any(), any()))
         .thenReturn(true);
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     assertThrows(ForbiddenException.class, () -> deploymentService.addMigration(request));
-    verify(dbService, never()).update(anyString(), anyString(), any());
+    verify(dbService, never()).update(any(Database.class), anyString(), any());
   }
 
   @Test
@@ -397,7 +403,7 @@ class DeploymentServiceTest {
         new AddDeploymentRequestDTO(
             "Test", "1.0.0", "2024-01-01T00:00:00Z", LocalTime.of(11, 0), LocalTime.of(10, 0));
 
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of());
+    when(dbService.findAll(any(Database.class), eq(Deployment.class))).thenReturn(List.of());
     when(deploymentValidator.isTodayAndAlreadyStarted(anyString(), any(LocalTime.class)))
         .thenReturn(false);
     when(deploymentValidator.hasOverlap(
@@ -405,7 +411,7 @@ class DeploymentServiceTest {
         .thenReturn(false);
 
     assertThrows(BadRequestException.class, () -> deploymentService.addDeployment(request));
-    verify(dbService, never()).insert(anyString(), any());
+    verify(dbService, never()).insert(any(), any());
   }
 
   @Test
@@ -424,9 +430,10 @@ class DeploymentServiceTest {
     Deployment deployment =
         Deployment.builder().id("dep-id").status(DeploymentStatus.RUNNING).build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of(deployment));
+    when(dbService.findAll(any(Database.class), eq(Deployment.class)))
+        .thenReturn(List.of(deployment));
 
     assertThrows(
         com.gvw.gvwbackend.exception.ForbiddenException.class,
@@ -449,9 +456,10 @@ class DeploymentServiceTest {
     Deployment deployment =
         Deployment.builder().id("dep-id").status(DeploymentStatus.SCHEDULED).build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of(deployment));
+    when(dbService.findAll(any(Database.class), eq(Deployment.class)))
+        .thenReturn(List.of(deployment));
     when(deploymentValidator.isTodayAndAlreadyStarted(anyString(), any(LocalTime.class)))
         .thenReturn(true);
 
@@ -475,9 +483,10 @@ class DeploymentServiceTest {
     Deployment deployment =
         Deployment.builder().id("dep-id").status(DeploymentStatus.SCHEDULED).build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of(deployment));
+    when(dbService.findAll(any(Database.class), eq(Deployment.class)))
+        .thenReturn(List.of(deployment));
     when(deploymentValidator.isTodayAndAlreadyStarted(anyString(), any(LocalTime.class)))
         .thenReturn(false);
     when(deploymentValidator.hasOverlap(
@@ -504,9 +513,10 @@ class DeploymentServiceTest {
     Deployment deployment =
         Deployment.builder().id("dep-id").status(DeploymentStatus.SCHEDULED).build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of(deployment));
+    when(dbService.findAll(any(Database.class), eq(Deployment.class)))
+        .thenReturn(List.of(deployment));
     when(deploymentValidator.isTodayAndAlreadyStarted(anyString(), any(LocalTime.class)))
         .thenReturn(false);
     when(deploymentValidator.hasOverlap(
@@ -517,7 +527,7 @@ class DeploymentServiceTest {
 
     assertEquals("Updated Title", deployment.getTitle());
     assertEquals("1.0.0", deployment.getAppVersion());
-    verify(dbService).update(eq("deployments"), eq("dep-id"), any(Deployment.class));
+    verify(dbService).update(eq(Database.DEPLOYMENTS), eq("dep-id"), any(Deployment.class));
   }
 
   @Test
@@ -536,9 +546,10 @@ class DeploymentServiceTest {
     Deployment deployment =
         Deployment.builder().id("dep-id").status(DeploymentStatus.SCHEDULED).build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of(deployment));
+    when(dbService.findAll(any(Database.class), eq(Deployment.class)))
+        .thenReturn(List.of(deployment));
     when(deploymentValidator.isTodayAndAlreadyStarted(anyString(), any(LocalTime.class)))
         .thenReturn(false);
     when(deploymentValidator.hasOverlap(
@@ -547,7 +558,7 @@ class DeploymentServiceTest {
 
     assertThrows(
         BadRequestException.class, () -> deploymentService.updateDeploymentInformation(request));
-    verify(dbService, never()).update(anyString(), anyString(), any());
+    verify(dbService, never()).update(any(Database.class), anyString(), any());
   }
 
   @Test
@@ -570,9 +581,10 @@ class DeploymentServiceTest {
             .commit("same-commit")
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of(deployment));
+    when(dbService.findAll(any(Database.class), eq(Deployment.class)))
+        .thenReturn(List.of(deployment));
     when(deploymentValidator.isTodayAndAlreadyStarted(anyString(), any(LocalTime.class)))
         .thenReturn(false);
     when(deploymentValidator.hasOverlap(
@@ -582,7 +594,7 @@ class DeploymentServiceTest {
     deploymentService.updateDeploymentInformation(request);
 
     verify(httpUtil, never()).sendPostRequestWithoutBody(anyString(), any());
-    verify(dbService).update(eq("deployments"), eq("dep-id"), any(Deployment.class));
+    verify(dbService).update(eq(Database.DEPLOYMENTS), eq("dep-id"), any(Deployment.class));
   }
 
   @Test
@@ -605,9 +617,10 @@ class DeploymentServiceTest {
             .status(DeploymentStatus.SCHEDULED)
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of(deployment));
+    when(dbService.findAll(any(Database.class), eq(Deployment.class)))
+        .thenReturn(List.of(deployment));
     when(deploymentValidator.isTodayAndAlreadyStarted(anyString(), any(LocalTime.class)))
         .thenReturn(false);
     when(deploymentValidator.hasOverlap(
@@ -642,9 +655,10 @@ class DeploymentServiceTest {
             .commit("old-commit")
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
-    when(dbService.findAll(anyString(), eq(Deployment.class))).thenReturn(List.of(deployment));
+    when(dbService.findAll(any(Database.class), eq(Deployment.class)))
+        .thenReturn(List.of(deployment));
     when(deploymentValidator.isTodayAndAlreadyStarted(anyString(), any(LocalTime.class)))
         .thenReturn(false);
     when(deploymentValidator.hasOverlap(
@@ -663,12 +677,12 @@ class DeploymentServiceTest {
     Deployment deployment =
         Deployment.builder().id("dep-id").rev("1-rev").status(DeploymentStatus.SCHEDULED).build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     deploymentService.removeDeployment("dep-id");
 
-    verify(dbService).delete(eq("deployments"), eq("dep-id"), eq("1-rev"));
+    verify(dbService).delete(eq(Database.DEPLOYMENTS), eq("dep-id"), eq("1-rev"));
     verify(sseService).sendRefresh("DEPLOYMENTS");
   }
 
@@ -679,7 +693,8 @@ class DeploymentServiceTest {
 
   @Test
   void removeDeployment_NotFound_ThrowsNotFoundException() {
-    when(dbService.findById(anyString(), eq("test-id"), eq(Deployment.class))).thenReturn(null);
+    when(dbService.findById(any(Database.class), eq("test-id"), eq(Deployment.class)))
+        .thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> deploymentService.removeDeployment("test-id"));
   }
@@ -713,13 +728,13 @@ class DeploymentServiceTest {
             .migrations(List.of(migration))
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     deploymentService.removeMigration("dep-id", "migration-id");
 
     assertTrue(deployment.getMigrations().isEmpty());
-    verify(dbService).update(eq("deployments"), eq("dep-id"), any(Deployment.class));
+    verify(dbService).update(eq(Database.DEPLOYMENTS), eq("dep-id"), any(Deployment.class));
   }
 
   @Test
@@ -739,13 +754,13 @@ class DeploymentServiceTest {
             .migrations(List.of(migration))
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     assertThrows(
         BadRequestException.class,
         () -> deploymentService.removeMigration("dep-id", "migration-id"));
-    verify(dbService, never()).update(anyString(), anyString(), any());
+    verify(dbService, never()).update(any(Database.class), anyString(), any());
   }
 
   @Test
@@ -765,13 +780,13 @@ class DeploymentServiceTest {
             .migrations(List.of(migration))
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     deploymentService.removeMigration("dep-id", "migration-id");
 
     assertEquals(1, deployment.getMigrations().size());
-    verify(dbService).update(eq("deployments"), eq("dep-id"), any(Deployment.class));
+    verify(dbService).update(eq(Database.DEPLOYMENTS), eq("dep-id"), any(Deployment.class));
   }
 
   @Test
@@ -786,7 +801,8 @@ class DeploymentServiceTest {
 
   @Test
   void startMigrationDryRun_NotFound_ThrowsNotFoundException() {
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class))).thenReturn(null);
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
+        .thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> deploymentService.startMigrationDryRun("dep-id"));
   }
@@ -796,7 +812,7 @@ class DeploymentServiceTest {
     Deployment deployment =
         Deployment.builder().id("dep-id").status(DeploymentStatus.SCHEDULED).build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     assertDoesNotThrow(() -> deploymentService.startMigrationDryRun("dep-id"));
@@ -820,7 +836,7 @@ class DeploymentServiceTest {
             .migrations(List.of(migration))
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
     when(httpUtil.sendPostRequestWithBody(anyString(), any(), any()))
         .thenReturn(new GVWHttpResponse(200, null, null));
@@ -849,7 +865,7 @@ class DeploymentServiceTest {
             .migrations(List.of(migration))
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
     when(httpUtil.sendPostRequestWithBody(anyString(), any(), any()))
         .thenReturn(new GVWHttpResponse(500, null, null, true));
@@ -869,7 +885,8 @@ class DeploymentServiceTest {
 
   @Test
   void startDeployment_NotFound_ThrowsNotFoundException() {
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class))).thenReturn(null);
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
+        .thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> deploymentService.startDeployment("dep-id"));
   }
@@ -884,7 +901,7 @@ class DeploymentServiceTest {
             .status(DeploymentStatus.SCHEDULED)
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
     when(httpUtil.sendPostRequestWithBody(anyString(), any(), any()))
         .thenReturn(new GVWHttpResponse(200, null, null));
@@ -908,7 +925,7 @@ class DeploymentServiceTest {
             .status(DeploymentStatus.SCHEDULED)
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
     when(httpUtil.sendPostRequestWithBody(anyString(), any(), any()))
         .thenReturn(new GVWHttpResponse(500, null, null, true));
@@ -957,7 +974,8 @@ class DeploymentServiceTest {
 
   @Test
   void updateDeploymentStatus_NotFound_ThrowsNotFoundException() {
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class))).thenReturn(null);
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
+        .thenReturn(null);
 
     assertThrows(
         NotFoundException.class,
@@ -975,7 +993,7 @@ class DeploymentServiceTest {
             .updates(new ArrayList<>())
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     assertThrows(
@@ -983,7 +1001,7 @@ class DeploymentServiceTest {
         () ->
             deploymentService.updateDeploymentStatus(
                 "dep-id", new UpdateDeploymentStatusRequestDTO("scheduled", 0)));
-    verify(dbService, never()).update(anyString(), anyString(), any());
+    verify(dbService, never()).update(any(Database.class), anyString(), any());
   }
 
   @Test
@@ -995,7 +1013,7 @@ class DeploymentServiceTest {
             .updates(new ArrayList<>())
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     deploymentService.updateDeploymentStatus(
@@ -1003,7 +1021,7 @@ class DeploymentServiceTest {
 
     assertEquals(DeploymentStatus.CANCELLED, deployment.getStatus());
     assertEquals(1, deployment.getUpdates().size());
-    verify(dbService).update(eq("deployments"), eq("dep-id"), any(Deployment.class));
+    verify(dbService).update(eq(Database.DEPLOYMENTS), eq("dep-id"), any(Deployment.class));
     verify(sseService).sendRefresh("DEPLOYMENTS");
   }
 
@@ -1016,14 +1034,14 @@ class DeploymentServiceTest {
             .updates(new ArrayList<>())
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     deploymentService.updateDeploymentStatus(
         "dep-id", new UpdateDeploymentStatusRequestDTO("successful", 1 << 22));
 
     assertEquals(DeploymentStatus.SUCCESSFUL, deployment.getStatus());
-    verify(dbService).update(eq("deployments"), eq("dep-id"), any(Deployment.class));
+    verify(dbService).update(eq(Database.DEPLOYMENTS), eq("dep-id"), any(Deployment.class));
   }
 
   @Test
@@ -1035,7 +1053,7 @@ class DeploymentServiceTest {
             .updates(new ArrayList<>())
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     deploymentService.updateDeploymentStatus(
@@ -1043,7 +1061,7 @@ class DeploymentServiceTest {
 
     assertEquals(DeploymentStatus.RUNNING, deployment.getStatus());
     assertEquals(1, deployment.getUpdates().size());
-    verify(dbService).update(eq("deployments"), eq("dep-id"), any(Deployment.class));
+    verify(dbService).update(eq(Database.DEPLOYMENTS), eq("dep-id"), any(Deployment.class));
   }
 
   @Test
@@ -1055,7 +1073,7 @@ class DeploymentServiceTest {
             .updates(new ArrayList<>())
             .build();
 
-    when(dbService.findById(anyString(), eq("dep-id"), eq(Deployment.class)))
+    when(dbService.findById(any(Database.class), eq("dep-id"), eq(Deployment.class)))
         .thenReturn(deployment);
 
     deploymentService.updateDeploymentStatus(

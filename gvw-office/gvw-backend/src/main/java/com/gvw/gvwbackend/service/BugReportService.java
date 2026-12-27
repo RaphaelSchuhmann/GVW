@@ -11,6 +11,7 @@ import com.gvw.gvwbackend.model.BugReport;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.UserReportMetaData;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -55,7 +56,7 @@ public class BugReportService {
    * @return list of bug report summaries
    */
   public List<BugReportResponseDTO> getBugReports() {
-    List<BugReport> bugReports = dbService.findAll("bug_reports", BugReport.class);
+    List<BugReport> bugReports = dbService.findAll(Database.BUG_REPORTS, BugReport.class);
 
     if (bugReports.isEmpty()) {
       return List.of();
@@ -81,7 +82,7 @@ public class BugReportService {
           String.valueOf(ErrorDomain.BUG_REPORT.createCode(ErrorAction.READ_ONE, 400)));
     }
 
-    BugReport bugReport = dbService.findById("bug_reports", id, BugReport.class);
+    BugReport bugReport = dbService.findById(Database.BUG_REPORTS, id, BugReport.class);
     if (bugReport == null) {
       throw new NotFoundException(
           String.valueOf(ErrorDomain.BUG_REPORT.createCode(ErrorAction.READ_ONE, 404)));
@@ -135,7 +136,7 @@ public class BugReportService {
 
     bugReport.setMetaData(metaData);
 
-    dbService.insert("bug_reports", bugReport);
+    dbService.insert(Database.BUG_REPORTS, bugReport);
 
     try {
       notifyAdmins();
@@ -159,13 +160,13 @@ public class BugReportService {
           String.valueOf(ErrorDomain.BUG_REPORT.createCode(ErrorAction.DELETE, 400)));
     }
 
-    BugReport bugReport = dbService.findById("bug_reports", id, BugReport.class);
+    BugReport bugReport = dbService.findById(Database.BUG_REPORTS, id, BugReport.class);
     if (bugReport == null) {
       throw new NotFoundException(
           String.valueOf(ErrorDomain.BUG_REPORT.createCode(ErrorAction.DELETE, 404)));
     }
 
-    dbService.delete("bug_reports", bugReport.getId(), bugReport.getRev());
+    dbService.delete(Database.BUG_REPORTS, bugReport.getId(), bugReport.getRev());
 
     sseService.sendRefresh("BUG");
   }
@@ -179,7 +180,8 @@ public class BugReportService {
    */
   private void notifyAdmins() {
     List<User> admins =
-        dbService.findByQuery("users", Map.of("selector", Map.of("role", Role.ADMIN)), User.class);
+        dbService.findByQuery(
+            Database.USERS, Map.of("selector", Map.of("role", Role.ADMIN)), User.class);
 
     if (admins == null || admins.isEmpty()) {
       log.debug("No admins found while adding a bug report");

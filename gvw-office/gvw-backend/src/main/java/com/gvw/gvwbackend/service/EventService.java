@@ -9,6 +9,7 @@ import com.gvw.gvwbackend.exception.ErrorDomain;
 import com.gvw.gvwbackend.exception.NotFoundException;
 import com.gvw.gvwbackend.mapper.EventMapper;
 import com.gvw.gvwbackend.model.Event;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -48,7 +49,7 @@ public class EventService {
    * @return all events formatted for the API response
    */
   public List<EventResponseDTO> allEvents() {
-    List<Event> events = dbService.findAll("events", Event.class);
+    List<Event> events = dbService.findAll(Database.EVENTS, Event.class);
     boolean changed = false;
 
     if (events.isEmpty()) {
@@ -74,7 +75,7 @@ public class EventService {
           && event.getMode().equalsIgnoreCase("single")) {
         event.setStatus("finished");
         try {
-          String rev = dbService.update("events", event.getId(), event);
+          String rev = dbService.update(Database.EVENTS, event.getId(), event);
           event.setRev(rev);
           changed = true;
         } catch (RuntimeException ex) {
@@ -119,7 +120,7 @@ public class EventService {
           String.valueOf(ErrorDomain.EVENTS.createCode(ErrorAction.CHECK, 400)));
     }
 
-    Event event = dbService.findById("events", id, Event.class);
+    Event event = dbService.findById(Database.EVENTS, id, Event.class);
     if (event == null) {
       throw new NotFoundException(
           String.valueOf(ErrorDomain.EVENTS.createCode(ErrorAction.CHECK, 404)));
@@ -143,7 +144,7 @@ public class EventService {
 
     Event event = createEventFromRequest(request);
 
-    dbService.insert("events", event);
+    dbService.insert(Database.EVENTS, event);
 
     sseService.sendRefresh("EVENTS");
   }
@@ -163,13 +164,13 @@ public class EventService {
           String.valueOf(ErrorDomain.EVENTS.createCode(ErrorAction.DELETE, 400)));
     }
 
-    Event event = dbService.findById("events", id, Event.class);
+    Event event = dbService.findById(Database.EVENTS, id, Event.class);
     if (event == null) {
       throw new NotFoundException(
           String.valueOf(ErrorDomain.EVENTS.createCode(ErrorAction.DELETE, 404)));
     }
 
-    dbService.delete("events", event.getId(), event.getRev());
+    dbService.delete(Database.EVENTS, event.getId(), event.getRev());
 
     sseService.sendRefresh("EVENTS");
   }
@@ -187,7 +188,7 @@ public class EventService {
           String.valueOf(ErrorDomain.EVENTS.createCode(ErrorAction.UPDATE, 400)));
     }
 
-    Event event = dbService.findById("events", id, Event.class);
+    Event event = dbService.findById(Database.EVENTS, id, Event.class);
     if (event == null) {
       throw new NotFoundException(
           String.valueOf(ErrorDomain.EVENTS.createCode(ErrorAction.UPDATE, 404)));
@@ -201,7 +202,7 @@ public class EventService {
       event.setStatus("upcoming");
     }
 
-    String rev = dbService.update("events", event.getId(), event);
+    String rev = dbService.update(Database.EVENTS, event.getId(), event);
 
     sseService.sendRefresh("EVENTS");
 
@@ -218,7 +219,7 @@ public class EventService {
    * @return updated CouchDB revision
    */
   public String updateEvent(UpdateEventRequestDTO request) {
-    Event event = dbService.findById("events", request.id(), Event.class);
+    Event event = dbService.findById(Database.EVENTS, request.id(), Event.class);
 
     if (event == null) {
       throw new NotFoundException(
@@ -240,7 +241,7 @@ public class EventService {
           String.valueOf(ErrorDomain.EVENTS.createCode(ErrorAction.UPDATE, 400)));
     }
 
-    String rev = dbService.update("events", event.getId(), event);
+    String rev = dbService.update(Database.EVENTS, event.getId(), event);
 
     sseService.sendRefresh("EVENTS");
 

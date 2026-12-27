@@ -12,6 +12,7 @@ import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.model.AppSettings;
 import com.gvw.gvwbackend.model.File;
 import com.gvw.gvwbackend.model.Score;
+import com.gvw.gvwbackend.model.helper.Database;
 import com.gvw.gvwbackend.model.helper.LibraryData;
 import com.gvw.gvwbackend.model.helper.LibrarySection;
 import com.gvw.gvwbackend.model.helper.ScoreEntry;
@@ -80,7 +81,7 @@ class LibraryServiceTest {
 
   @Test
   void getAllScores_Success() {
-    when(dbService.findAll("library", Score.class)).thenReturn(List.of(score));
+    when(dbService.findAll(Database.LIBRARY, Score.class)).thenReturn(List.of(score));
 
     List<ScoreResponseDTO> result = libraryService.getAllScores();
 
@@ -91,7 +92,7 @@ class LibraryServiceTest {
 
   @Test
   void getAllScores_Empty_ReturnsEmptyList() {
-    when(dbService.findAll("library", Score.class)).thenReturn(List.of());
+    when(dbService.findAll(Database.LIBRARY, Score.class)).thenReturn(List.of());
 
     List<ScoreResponseDTO> result = libraryService.getAllScores();
 
@@ -100,7 +101,7 @@ class LibraryServiceTest {
 
   @Test
   void getFullScore_Success() {
-    when(dbService.findById("library", "score-1", Score.class)).thenReturn(score);
+    when(dbService.findById(Database.LIBRARY, "score-1", Score.class)).thenReturn(score);
 
     FullScoreResponseDTO result = libraryService.getFullScore("score-1");
 
@@ -115,14 +116,14 @@ class LibraryServiceTest {
 
   @Test
   void getFullScore_NotFound_ThrowsNotFound() {
-    when(dbService.findById("library", "non-existent", Score.class)).thenReturn(null);
+    when(dbService.findById(Database.LIBRARY, "non-existent", Score.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> libraryService.getFullScore("non-existent"));
   }
 
   @Test
   void checkScore_Success() {
-    when(dbService.findById("library", "score-1", Score.class)).thenReturn(score);
+    when(dbService.findById(Database.LIBRARY, "score-1", Score.class)).thenReturn(score);
 
     assertDoesNotThrow(() -> libraryService.checkScore("score-1"));
   }
@@ -134,7 +135,7 @@ class LibraryServiceTest {
 
   @Test
   void checkScore_NotFound_ThrowsNotFound() {
-    when(dbService.findById("library", "non-existent", Score.class)).thenReturn(null);
+    when(dbService.findById(Database.LIBRARY, "non-existent", Score.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> libraryService.checkScore("non-existent"));
   }
@@ -148,7 +149,7 @@ class LibraryServiceTest {
     future.complete("N001");
 
     when(dbService.findByQuery(
-            "library",
+            Database.LIBRARY,
             Map.of(
                 "selector",
                 Map.of("title", "New Score", "artist", "New Artist", "isMixedChoir", false)),
@@ -161,7 +162,7 @@ class LibraryServiceTest {
 
     libraryService.createScore(request, null);
 
-    verify(dbService).insert(eq("library"), any(Score.class));
+    verify(dbService).insert(eq(Database.LIBRARY), any(Score.class));
     verify(sseService).sendRefresh("SCORES");
   }
 
@@ -174,7 +175,7 @@ class LibraryServiceTest {
     future.complete("N001");
 
     when(dbService.findByQuery(
-            "library",
+            Database.LIBRARY,
             Map.of(
                 "selector",
                 Map.of("title", "New Score", "artist", "New Artist", "isMixedChoir", true)),
@@ -187,7 +188,7 @@ class LibraryServiceTest {
 
     libraryService.createScore(request, null);
 
-    verify(dbService).insert(eq("library"), any(Score.class));
+    verify(dbService).insert(eq(Database.LIBRARY), any(Score.class));
     verify(sseService).sendRefresh("SCORES");
   }
 
@@ -196,7 +197,7 @@ class LibraryServiceTest {
     AddScoreRequestDTO request =
         new AddScoreRequestDTO("Test Score", "Test Artist", "SATB", List.of("Soprano"), false, 1);
     when(dbService.findByQuery(
-            "library",
+            Database.LIBRARY,
             Map.of(
                 "selector",
                 Map.of("title", "Test Score", "artist", "Test Artist", "isMixedChoir", false)),
@@ -215,7 +216,7 @@ class LibraryServiceTest {
     future.completeExceptionally(new BadRequestException("4000000"));
 
     when(dbService.findByQuery(
-            "library",
+            Database.LIBRARY,
             Map.of(
                 "selector",
                 Map.of("title", "New Score", "artist", "New Artist", "isMixedChoir", false)),
@@ -237,14 +238,14 @@ class LibraryServiceTest {
     File storedFile = File.builder().id("file-1").extension("pdf").build();
 
     when(dbService.findByQuery(
-            "library",
+            Database.LIBRARY,
             Map.of(
                 "selector",
                 Map.of("title", "New Score", "artist", "New Artist", "isMixedChoir", false)),
             Score.class))
         .thenReturn(List.of());
     when(dbService.findByQuery(
-            "library", Map.of("selector", Map.of("scoreId", "N001")), Score.class))
+            Database.LIBRARY, Map.of("selector", Map.of("scoreId", "N001")), Score.class))
         .thenReturn(List.of(score));
     when(scoreIdService.enqueueScoreIdRequest(eq("New Score"), any())).thenReturn(future);
     when(fileUtils.storeFiles(
@@ -252,7 +253,7 @@ class LibraryServiceTest {
         .thenReturn(List.of(storedFile));
     doThrow(new RuntimeException("timeout"))
         .when(dbService)
-        .insert(eq("library"), any(Score.class));
+        .insert(eq(Database.LIBRARY), any(Score.class));
 
     assertThrows(RuntimeException.class, () -> libraryService.createScore(request, null));
 
@@ -270,14 +271,14 @@ class LibraryServiceTest {
     File storedFile = File.builder().id("file-1").extension("pdf").build();
 
     when(dbService.findByQuery(
-            "library",
+            Database.LIBRARY,
             Map.of(
                 "selector",
                 Map.of("title", "New Score", "artist", "New Artist", "isMixedChoir", false)),
             Score.class))
         .thenReturn(List.of());
     when(dbService.findByQuery(
-            "library", Map.of("selector", Map.of("scoreId", "N001")), Score.class))
+            Database.LIBRARY, Map.of("selector", Map.of("scoreId", "N001")), Score.class))
         .thenReturn(List.of());
     when(scoreIdService.enqueueScoreIdRequest(eq("New Score"), any())).thenReturn(future);
     when(fileUtils.storeFiles(
@@ -285,7 +286,7 @@ class LibraryServiceTest {
         .thenReturn(List.of(storedFile));
     doThrow(new RuntimeException("timeout"))
         .when(dbService)
-        .insert(eq("library"), any(Score.class));
+        .insert(eq(Database.LIBRARY), any(Score.class));
 
     assertThrows(RuntimeException.class, () -> libraryService.createScore(request, null));
 
@@ -294,11 +295,11 @@ class LibraryServiceTest {
 
   @Test
   void deleteScore_Success() {
-    when(dbService.findById("library", "score-1", Score.class)).thenReturn(score);
+    when(dbService.findById(Database.LIBRARY, "score-1", Score.class)).thenReturn(score);
 
     libraryService.deleteScore("score-1");
 
-    verify(dbService).delete("library", "score-1", "1-abc");
+    verify(dbService).delete(Database.LIBRARY, "score-1", "1-abc");
     verify(sseService).sendRefresh("SCORES");
   }
 
@@ -309,7 +310,7 @@ class LibraryServiceTest {
 
   @Test
   void deleteScore_NotFound_ThrowsNotFound() {
-    when(dbService.findById("library", "non-existent", Score.class)).thenReturn(null);
+    when(dbService.findById(Database.LIBRARY, "non-existent", Score.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> libraryService.deleteScore("non-existent"));
   }
@@ -326,8 +327,8 @@ class LibraryServiceTest {
             1,
             false,
             "1-abc");
-    when(dbService.findById("library", "score-1", Score.class)).thenReturn(score);
-    when(dbService.update("library", "score-1", score)).thenReturn("2-def");
+    when(dbService.findById(Database.LIBRARY, "score-1", Score.class)).thenReturn(score);
+    when(dbService.update(Database.LIBRARY, "score-1", score)).thenReturn("2-def");
 
     String result = libraryService.updateScore(request, List.of(), List.of());
 
@@ -340,7 +341,7 @@ class LibraryServiceTest {
     UpdateScoreRequestDTO request =
         new UpdateScoreRequestDTO(
             "non-existent", "Title", "Artist", "SATB", List.of("Soprano"), 1, false, "1-abc");
-    when(dbService.findById("library", "non-existent", Score.class)).thenReturn(null);
+    when(dbService.findById(Database.LIBRARY, "non-existent", Score.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> libraryService.updateScore(request, null, null));
   }
@@ -359,7 +360,7 @@ class LibraryServiceTest {
             .isMixedChoir(true)
             .build();
 
-    when(dbService.findAll("library", Score.class)).thenReturn(List.of(mixedScore, score));
+    when(dbService.findAll(Database.LIBRARY, Score.class)).thenReturn(List.of(mixedScore, score));
 
     AppSettings settings =
         AppSettings.builder()
@@ -416,7 +417,7 @@ class LibraryServiceTest {
 
   @Test
   void exportLibraryAsPDF_EmptyLibrary_ReturnsEmptySections() throws IOException {
-    when(dbService.findAll("library", Score.class)).thenReturn(List.of());
+    when(dbService.findAll(Database.LIBRARY, Score.class)).thenReturn(List.of());
     when(appSettingsService.appSettings(ErrorAction.READ_ALL, ErrorResource.LIBRARY_CATEGORY))
         .thenReturn(AppSettings.builder().scoreCategories(Map.of()).build());
     when(templateEngine.process(eq("pdf/library/libraryBase"), any(Context.class)))

@@ -9,6 +9,7 @@ import com.gvw.gvwbackend.exception.ErrorDomain;
 import com.gvw.gvwbackend.exception.NotFoundException;
 import com.gvw.gvwbackend.model.UserFeedback;
 import com.gvw.gvwbackend.model.UserReportMetaData;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -42,7 +43,7 @@ public class FeedbackService {
    * @return response containing all available feedback summaries
    */
   public List<FeedbackResponseDTO> getFeedbacks() {
-    List<UserFeedback> feedbacks = dbService.findAll("feedbacks", UserFeedback.class);
+    List<UserFeedback> feedbacks = dbService.findAll(Database.FEEDBACKS, UserFeedback.class);
 
     if (feedbacks.isEmpty()) {
       return List.of();
@@ -69,7 +70,7 @@ public class FeedbackService {
           String.valueOf(ErrorDomain.FEEDBACK.createCode(ErrorAction.READ_ONE, 400)));
     }
 
-    UserFeedback feedback = dbService.findById("feedbacks", id, UserFeedback.class);
+    UserFeedback feedback = dbService.findById(Database.FEEDBACKS, id, UserFeedback.class);
     if (feedback == null) {
       throw new NotFoundException(
           String.valueOf(ErrorDomain.FEEDBACK.createCode(ErrorAction.READ_ONE, 404)));
@@ -116,7 +117,7 @@ public class FeedbackService {
 
     feedback.setMetaData(metaData);
 
-    dbService.insert("feedbacks", feedback);
+    dbService.insert(Database.FEEDBACKS, feedback);
 
     sseService.sendRefresh("FEEDBACK");
   }
@@ -136,13 +137,13 @@ public class FeedbackService {
           String.valueOf(ErrorDomain.FEEDBACK.createCode(ErrorAction.DELETE, 400)));
     }
 
-    UserFeedback feedback = dbService.findById("feedbacks", id, UserFeedback.class);
+    UserFeedback feedback = dbService.findById(Database.FEEDBACKS, id, UserFeedback.class);
     if (feedback == null) {
       throw new NotFoundException(
           String.valueOf(ErrorDomain.FEEDBACK.createCode(ErrorAction.DELETE, 404)));
     }
 
-    dbService.delete("feedbacks", feedback.getId(), feedback.getRev());
+    dbService.delete(Database.FEEDBACKS, feedback.getId(), feedback.getRev());
 
     sseService.sendRefresh("FEEDBACK");
   }

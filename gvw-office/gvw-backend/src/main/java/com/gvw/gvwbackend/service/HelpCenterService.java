@@ -5,6 +5,7 @@ import com.gvw.gvwbackend.dto.request.UpdateArticleRequestDTO;
 import com.gvw.gvwbackend.dto.response.*;
 import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.model.*;
+import com.gvw.gvwbackend.model.helper.Database;
 import com.gvw.gvwbackend.model.helper.TextDocumentSearchResult;
 import java.util.*;
 import lombok.extern.slf4j.Slf4j;
@@ -85,7 +86,8 @@ public class HelpCenterService {
                   ErrorAction.CHECK, 400, ErrorResource.HELP_CENTER_ARTICLE)));
     }
 
-    HelpCenterArticle article = dbService.findById("help_center", id, HelpCenterArticle.class);
+    HelpCenterArticle article =
+        dbService.findById(Database.HELP_CENTER, id, HelpCenterArticle.class);
     if (article == null) {
       throw new NotFoundException(
           String.valueOf(
@@ -112,7 +114,9 @@ public class HelpCenterService {
 
     List<HelpCenterArticle> articles =
         dbService.findByQuery(
-            "help_center", Map.of("selector", Map.of("category", id)), HelpCenterArticle.class);
+            Database.HELP_CENTER,
+            Map.of("selector", Map.of("category", id)),
+            HelpCenterArticle.class);
     if (!articles.isEmpty()) {
       throw new ConflictException(
           String.valueOf(ErrorDomain.HELP_CENTER.createCode(ErrorAction.DELETE, 409)));
@@ -168,7 +172,7 @@ public class HelpCenterService {
     startBlock.setData("");
     article.setContents(List.of(startBlock));
 
-    dbService.insert("help_center", article);
+    dbService.insert(Database.HELP_CENTER, article);
 
     log.debug("Updating help center category article count");
     String rev =
@@ -201,7 +205,7 @@ public class HelpCenterService {
 
     List<HelpCenterArticle> articles =
         dbService.findByQuery(
-            "help_center",
+            Database.HELP_CENTER,
             Map.of("selector", Map.of("category", category)),
             HelpCenterArticle.class);
 
@@ -233,7 +237,8 @@ public class HelpCenterService {
                   ErrorAction.READ_ONE, 400, ErrorResource.HELP_CENTER_ARTICLE)));
     }
 
-    HelpCenterArticle article = dbService.findById("help_center", id, HelpCenterArticle.class);
+    HelpCenterArticle article =
+        dbService.findById(Database.HELP_CENTER, id, HelpCenterArticle.class);
     if (article == null) {
       throw new NotFoundException(
           String.valueOf(
@@ -267,7 +272,7 @@ public class HelpCenterService {
    */
   public String updateArticle(UpdateArticleRequestDTO request, List<MultipartFile> files) {
     HelpCenterArticle article =
-        dbService.findById("help_center", request.id(), HelpCenterArticle.class);
+        dbService.findById(Database.HELP_CENTER, request.id(), HelpCenterArticle.class);
     if (article == null) {
       throw new NotFoundException(
           String.valueOf(
@@ -309,7 +314,7 @@ public class HelpCenterService {
       article.setContents(request.content());
       article.setRev(request.rev());
 
-      String rev = dbService.update("help_center", article.getId(), article);
+      String rev = dbService.update(Database.HELP_CENTER, article.getId(), article);
 
       editorService.synchronizeBlockAssets(oldContents, request.content(), ErrorAction.UPDATE);
 
@@ -345,7 +350,7 @@ public class HelpCenterService {
     }
 
     HelpCenterArticle article =
-        dbService.findById("help_center", documentId, HelpCenterArticle.class);
+        dbService.findById(Database.HELP_CENTER, documentId, HelpCenterArticle.class);
     if (article == null) {
       throw new NotFoundException(
           String.valueOf(ErrorDomain.TEXT_EDITOR.createCode(ErrorAction.UTILITY, 404)));
@@ -377,7 +382,8 @@ public class HelpCenterService {
                   ErrorAction.DELETE, 400, ErrorResource.HELP_CENTER_ARTICLE)));
     }
 
-    HelpCenterArticle article = dbService.findById("help_center", id, HelpCenterArticle.class);
+    HelpCenterArticle article =
+        dbService.findById(Database.HELP_CENTER, id, HelpCenterArticle.class);
     if (article == null) {
       throw new NotFoundException(
           String.valueOf(
@@ -400,7 +406,7 @@ public class HelpCenterService {
           article.getCategory(), category.getArticleCount() - 1);
     }
 
-    dbService.delete("help_center", article.getId(), article.getRev());
+    dbService.delete(Database.HELP_CENTER, article.getId(), article.getRev());
 
     editorService.purgeAllBlockAssets(article.getContents());
 
@@ -424,7 +430,8 @@ public class HelpCenterService {
    * @return matching articles with metadata or search snippets
    */
   public List<ArticlesSearchResponseDTO> searchArticles(String searchTerm) {
-    List<HelpCenterArticle> articles = dbService.findAll("help_center", HelpCenterArticle.class);
+    List<HelpCenterArticle> articles =
+        dbService.findAll(Database.HELP_CENTER, HelpCenterArticle.class);
 
     if (articles.isEmpty()) {
       return List.of();

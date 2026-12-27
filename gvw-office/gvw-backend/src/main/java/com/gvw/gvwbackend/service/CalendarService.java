@@ -4,6 +4,7 @@ import com.gvw.gvwbackend.exception.BadRequestException;
 import com.gvw.gvwbackend.exception.ErrorAction;
 import com.gvw.gvwbackend.exception.ErrorDomain;
 import com.gvw.gvwbackend.model.helper.CalendarEntry;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -76,7 +77,8 @@ public class CalendarService {
                             "date", Map.of("$lt", endDate)))),
             "fields", List.of("date", "mode", "recurrence"));
 
-    List<EventDate> eventDates = dbService.findAllByQuery("events", eventQuery, EventDate.class);
+    List<EventDate> eventDates =
+        dbService.findAllByQuery(Database.EVENTS, eventQuery, EventDate.class);
 
     List<String> eventDatesForMonth = new ArrayList<>();
 
@@ -100,7 +102,8 @@ public class CalendarService {
                         Map.of("isMarried", true, "marriedSince", Map.of("$regex", regex)))),
             "fields", List.of("birthdate", "marriedSince", "isMarried"));
 
-    List<MemberDates> members = dbService.findAllByQuery("members", memberQuery, MemberDates.class);
+    List<MemberDates> members =
+        dbService.findAllByQuery(Database.MEMBERS, memberQuery, MemberDates.class);
 
     List<String> memberDates =
         members.stream()
@@ -155,7 +158,7 @@ public class CalendarService {
             "fields", List.of("title", "time", "date", "mode", "recurrence"));
 
     List<EventEntry> eventEntries =
-        dbService.findAllByQuery("events", eventQuery, EventEntry.class);
+        dbService.findAllByQuery(Database.EVENTS, eventQuery, EventEntry.class);
 
     String regex = String.format("^[0-9]{4}-%02d-%02d", month + 1, day);
 
@@ -170,7 +173,7 @@ public class CalendarService {
             "fields", List.of("name", "surname", "birthdate", "marriedSince", "isMarried"));
 
     List<MemberEntry> memberEntries =
-        dbService.findAllByQuery("members", memberQuery, MemberEntry.class);
+        dbService.findAllByQuery(Database.MEMBERS, memberQuery, MemberEntry.class);
 
     List<CalendarEntry> calendarEntries = new ArrayList<>();
 

@@ -15,6 +15,7 @@ import com.gvw.gvwbackend.exception.NotFoundException;
 import com.gvw.gvwbackend.model.Report;
 import com.gvw.gvwbackend.model.TextEditorBlock;
 import com.gvw.gvwbackend.model.TextEditorBlockType;
+import com.gvw.gvwbackend.model.helper.Database;
 import com.gvw.gvwbackend.util.FileUtils;
 import java.time.Instant;
 import java.util.List;
@@ -58,7 +59,7 @@ class ReportServiceTest {
 
   @Test
   void getReports_Success() {
-    when(dbService.findAll("reports", Report.class)).thenReturn(List.of(report));
+    when(dbService.findAll(Database.REPORTS, Report.class)).thenReturn(List.of(report));
 
     List<ReportResponseDTO> result = reportService.getReports();
 
@@ -69,7 +70,7 @@ class ReportServiceTest {
 
   @Test
   void getReports_Empty_ReturnsEmptyList() {
-    when(dbService.findAll("reports", Report.class)).thenReturn(List.of());
+    when(dbService.findAll(Database.REPORTS, Report.class)).thenReturn(List.of());
 
     List<ReportResponseDTO> result = reportService.getReports();
 
@@ -83,13 +84,13 @@ class ReportServiceTest {
 
     reportService.createReport(request);
 
-    verify(dbService).insert(eq("reports"), any(Report.class));
+    verify(dbService).insert(eq(Database.REPORTS), any(Report.class));
     verify(sseService).sendRefresh("REPORTS");
   }
 
   @Test
   void getReport_Success() {
-    when(dbService.findById("reports", "report-1", Report.class)).thenReturn(report);
+    when(dbService.findById(Database.REPORTS, "report-1", Report.class)).thenReturn(report);
     when(editorService.convertBlocksToPlainText(any())).thenReturn("Test content");
     when(editorService.getReadingTime(any())).thenReturn(1);
 
@@ -107,7 +108,7 @@ class ReportServiceTest {
 
   @Test
   void getReport_NotFound_ThrowsNotFound() {
-    when(dbService.findById("reports", "non-existent", Report.class)).thenReturn(null);
+    when(dbService.findById(Database.REPORTS, "non-existent", Report.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> reportService.getReport("non-existent"));
   }
@@ -118,7 +119,7 @@ class ReportServiceTest {
     block.setType(TextEditorBlockType.IMAGE);
     block.setData("file-1.png");
     report.setContents(List.of(block));
-    when(dbService.findById("reports", "report-1", Report.class)).thenReturn(report);
+    when(dbService.findById(Database.REPORTS, "report-1", Report.class)).thenReturn(report);
     when(editorService.extractFileIds(any())).thenReturn(Set.of("file-1.png"));
 
     assertDoesNotThrow(() -> reportService.verifyAssetOwnership("report-1", "file-1.png"));
@@ -130,7 +131,7 @@ class ReportServiceTest {
     block.setType(TextEditorBlockType.IMAGE);
     block.setData("file-1.png");
     report.setContents(List.of(block));
-    when(dbService.findById("reports", "report-1", Report.class)).thenReturn(report);
+    when(dbService.findById(Database.REPORTS, "report-1", Report.class)).thenReturn(report);
     when(editorService.extractFileIds(any())).thenReturn(Set.of("file-1.png"));
 
     assertThrows(
@@ -140,11 +141,11 @@ class ReportServiceTest {
 
   @Test
   void deleteReport_Success() {
-    when(dbService.findById("reports", "report-1", Report.class)).thenReturn(report);
+    when(dbService.findById(Database.REPORTS, "report-1", Report.class)).thenReturn(report);
 
     reportService.deleteReport("report-1");
 
-    verify(dbService).delete("reports", "report-1", "1-abc");
+    verify(dbService).delete(Database.REPORTS, "report-1", "1-abc");
     verify(editorService).purgeAllBlockAssets(any());
     verify(sseService).sendRefresh("REPORTS");
   }
@@ -156,14 +157,14 @@ class ReportServiceTest {
 
   @Test
   void deleteReport_NotFound_ThrowsNotFound() {
-    when(dbService.findById("reports", "non-existent", Report.class)).thenReturn(null);
+    when(dbService.findById(Database.REPORTS, "non-existent", Report.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> reportService.deleteReport("non-existent"));
   }
 
   @Test
   void reportDeepSearch_Success() {
-    when(dbService.findAll("reports", Report.class)).thenReturn(List.of(report));
+    when(dbService.findAll(Database.REPORTS, Report.class)).thenReturn(List.of(report));
     when(editorService.deepSearch(anyList(), anyString())).thenReturn(List.of());
 
     List<ReportSearchResponseDTO> result = reportService.reportDeepSearch("test");
@@ -182,8 +183,8 @@ class ReportServiceTest {
   void updateReport_Success() {
     UpdateReportRequestDTO request =
         new UpdateReportRequestDTO("report-1", "1-abc", "Updated Title", "Jane Doe", List.of());
-    when(dbService.findById("reports", "report-1", Report.class)).thenReturn(report);
-    when(dbService.update("reports", "report-1", report)).thenReturn("2-def");
+    when(dbService.findById(Database.REPORTS, "report-1", Report.class)).thenReturn(report);
+    when(dbService.update(Database.REPORTS, "report-1", report)).thenReturn("2-def");
 
     String result = reportService.updateReport(request, null);
 
@@ -195,7 +196,7 @@ class ReportServiceTest {
   void updateReport_NotFound_ThrowsNotFound() {
     UpdateReportRequestDTO request =
         new UpdateReportRequestDTO("non-existent", "1-abc", "Title", "Author", List.of());
-    when(dbService.findById("reports", "non-existent", Report.class)).thenReturn(null);
+    when(dbService.findById(Database.REPORTS, "non-existent", Report.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> reportService.updateReport(request, null));
   }
@@ -204,8 +205,8 @@ class ReportServiceTest {
   void updateReportDescription_Success() {
     UpdateReportDescriptionRequestDTO request =
         new UpdateReportDescriptionRequestDTO("report-1", "1-abc", "New description");
-    when(dbService.findById("reports", "report-1", Report.class)).thenReturn(report);
-    when(dbService.update("reports", "report-1", report)).thenReturn("2-def");
+    when(dbService.findById(Database.REPORTS, "report-1", Report.class)).thenReturn(report);
+    when(dbService.update(Database.REPORTS, "report-1", report)).thenReturn("2-def");
 
     String result = reportService.updateReportDescription(request);
 
@@ -218,8 +219,8 @@ class ReportServiceTest {
   void updateReportDescription_BlankDescription_UsesDefault() {
     UpdateReportDescriptionRequestDTO request =
         new UpdateReportDescriptionRequestDTO("report-1", "1-abc", "");
-    when(dbService.findById("reports", "report-1", Report.class)).thenReturn(report);
-    when(dbService.update("reports", "report-1", report)).thenReturn("2-def");
+    when(dbService.findById(Database.REPORTS, "report-1", Report.class)).thenReturn(report);
+    when(dbService.update(Database.REPORTS, "report-1", report)).thenReturn("2-def");
 
     String result = reportService.updateReportDescription(request);
 

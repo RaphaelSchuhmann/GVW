@@ -12,6 +12,7 @@ import com.gvw.gvwbackend.exception.InvalidCredentialsException;
 import com.gvw.gvwbackend.exception.TooManyRequestsException;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -55,13 +56,13 @@ class AuthServiceTest {
   void login_Success() {
     LoginRequestDTO request = new LoginRequestDTO("test@example.com", "password");
     when(dbService.findByQuery(
-            "users",
+            Database.USERS,
             Map.of("selector", Map.of("email", "test@example.com", "userActive", true), "limit", 1),
             User.class))
         .thenReturn(List.of(user));
     when(passwordEncoder.matches("password", "encodedPassword")).thenReturn(true);
     when(jwtService.generateToken("auth-user-1", Map.of("role", "member"))).thenReturn("jwt-token");
-    when(dbService.update("users", "user-1", user)).thenReturn("2-rev");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-rev");
 
     LoginResponseDTO result = authService.login(request);
 
@@ -77,7 +78,7 @@ class AuthServiceTest {
   void login_UserNotFound_ThrowsInvalidCredentials() {
     LoginRequestDTO request = new LoginRequestDTO("test@example.com", "password");
     when(dbService.findByQuery(
-            "users",
+            Database.USERS,
             Map.of("selector", Map.of("email", "test@example.com", "userActive", true), "limit", 1),
             User.class))
         .thenReturn(List.of());
@@ -90,7 +91,7 @@ class AuthServiceTest {
     user.setLockUntil(Instant.now().plusSeconds(300));
     LoginRequestDTO request = new LoginRequestDTO("test@example.com", "password");
     when(dbService.findByQuery(
-            "users",
+            Database.USERS,
             Map.of("selector", Map.of("email", "test@example.com", "userActive", true), "limit", 1),
             User.class))
         .thenReturn(List.of(user));
@@ -102,12 +103,12 @@ class AuthServiceTest {
   void login_WrongPassword_IncrementsFailedAttempts() {
     LoginRequestDTO request = new LoginRequestDTO("test@example.com", "wrong");
     when(dbService.findByQuery(
-            "users",
+            Database.USERS,
             Map.of("selector", Map.of("email", "test@example.com", "userActive", true), "limit", 1),
             User.class))
         .thenReturn(List.of(user));
     when(passwordEncoder.matches("wrong", "encodedPassword")).thenReturn(false);
-    when(dbService.update("users", "user-1", user)).thenReturn("2-rev");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-rev");
 
     assertThrows(InvalidCredentialsException.class, () -> authService.login(request));
     assertEquals(1, user.getFailedLoginAttempts());
@@ -118,12 +119,12 @@ class AuthServiceTest {
     user.setFailedLoginAttempts(4);
     LoginRequestDTO request = new LoginRequestDTO("test@example.com", "wrong");
     when(dbService.findByQuery(
-            "users",
+            Database.USERS,
             Map.of("selector", Map.of("email", "test@example.com", "userActive", true), "limit", 1),
             User.class))
         .thenReturn(List.of(user));
     when(passwordEncoder.matches("wrong", "encodedPassword")).thenReturn(false);
-    when(dbService.update("users", "user-1", user)).thenReturn("2-rev");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-rev");
 
     assertThrows(TooManyRequestsException.class, () -> authService.login(request));
     assertNotNull(user.getLockUntil());
@@ -134,14 +135,14 @@ class AuthServiceTest {
     ChangePwRequestDTO request =
         new ChangePwRequestDTO("test@example.com", "oldPassword", "newPassword");
     when(dbService.findByQuery(
-            "users",
+            Database.USERS,
             Map.of("selector", Map.of("email", "test@example.com"), "limit", 1),
             User.class))
         .thenReturn(List.of(user));
     when(passwordEncoder.matches("newPassword", "encodedPassword")).thenReturn(false);
     when(passwordEncoder.matches("oldPassword", "encodedPassword")).thenReturn(true);
     when(passwordEncoder.encode("newPassword")).thenReturn("newEncodedPassword");
-    when(dbService.update("users", "user-1", user)).thenReturn("2-rev");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-rev");
 
     String result = authService.changePassword(request);
 
@@ -156,7 +157,7 @@ class AuthServiceTest {
     ChangePwRequestDTO request =
         new ChangePwRequestDTO("test@example.com", "oldPassword", "oldPassword");
     when(dbService.findByQuery(
-            "users",
+            Database.USERS,
             Map.of("selector", Map.of("email", "test@example.com"), "limit", 1),
             User.class))
         .thenReturn(List.of(user));
@@ -170,7 +171,7 @@ class AuthServiceTest {
     ChangePwRequestDTO request =
         new ChangePwRequestDTO("test@example.com", "wrongOld", "newPassword");
     when(dbService.findByQuery(
-            "users",
+            Database.USERS,
             Map.of("selector", Map.of("email", "test@example.com"), "limit", 1),
             User.class))
         .thenReturn(List.of(user));
@@ -183,7 +184,7 @@ class AuthServiceTest {
   @Test
   void autoLogin_Success() {
     when(dbService.findByQuery(
-            "users",
+            Database.USERS,
             Map.of("selector", Map.of("userId", "auth-user-1", "userActive", true), "limit", 1),
             User.class))
         .thenReturn(List.of(user));
@@ -208,7 +209,7 @@ class AuthServiceTest {
   @Test
   void autoLogin_UserNotFound_ThrowsInvalidCredentials() {
     when(dbService.findByQuery(
-            "users",
+            Database.USERS,
             Map.of("selector", Map.of("userId", "non-existent", "userActive", true), "limit", 1),
             User.class))
         .thenReturn(List.of());

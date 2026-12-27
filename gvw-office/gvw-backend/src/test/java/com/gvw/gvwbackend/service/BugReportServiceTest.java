@@ -13,6 +13,7 @@ import com.gvw.gvwbackend.model.BugReport;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.UserReportMetaData;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +66,7 @@ class BugReportServiceTest {
 
   @Test
   void getBugReports_Success() {
-    when(dbService.findAll("bug_reports", BugReport.class)).thenReturn(List.of(bugReport));
+    when(dbService.findAll(Database.BUG_REPORTS, BugReport.class)).thenReturn(List.of(bugReport));
 
     List<BugReportResponseDTO> result = bugReportService.getBugReports();
 
@@ -77,7 +78,7 @@ class BugReportServiceTest {
 
   @Test
   void getBugReports_Empty_ReturnsEmptyList() {
-    when(dbService.findAll("bug_reports", BugReport.class)).thenReturn(List.of());
+    when(dbService.findAll(Database.BUG_REPORTS, BugReport.class)).thenReturn(List.of());
 
     List<BugReportResponseDTO> result = bugReportService.getBugReports();
 
@@ -86,7 +87,7 @@ class BugReportServiceTest {
 
   @Test
   void getBugReportDetails_Success() {
-    when(dbService.findById("bug_reports", "bug-1", BugReport.class)).thenReturn(bugReport);
+    when(dbService.findById(Database.BUG_REPORTS, "bug-1", BugReport.class)).thenReturn(bugReport);
     when(userService.resolveUserIdToEmail("user-1")).thenReturn("test@example.com");
 
     BugReportDetailsResponseDTO result = bugReportService.getBugReportDetails("bug-1");
@@ -109,7 +110,8 @@ class BugReportServiceTest {
 
   @Test
   void getBugReportDetails_NotFound_ThrowsNotFound() {
-    when(dbService.findById("bug_reports", "non-existent", BugReport.class)).thenReturn(null);
+    when(dbService.findById(Database.BUG_REPORTS, "non-existent", BugReport.class))
+        .thenReturn(null);
 
     assertThrows(
         NotFoundException.class, () -> bugReportService.getBugReportDetails("non-existent"));
@@ -121,12 +123,12 @@ class BugReportServiceTest {
         new AddBugReportRequestDTO(
             "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
     when(dbService.findByQuery(
-            eq("users"), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
+            eq(Database.USERS), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
         .thenReturn(List.of(admin));
 
     bugReportService.addBugReport(request, "user-1");
 
-    verify(dbService).insert(eq("bug_reports"), any(BugReport.class));
+    verify(dbService).insert(eq(Database.BUG_REPORTS), any(BugReport.class));
     verify(mailService)
         .sendMail(
             eq("admin@example.com"),
@@ -142,12 +144,12 @@ class BugReportServiceTest {
         new AddBugReportRequestDTO(
             "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
     when(dbService.findByQuery(
-            eq("users"), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
+            eq(Database.USERS), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
         .thenReturn(List.of());
 
     bugReportService.addBugReport(request, "user-1");
 
-    verify(dbService).insert(eq("bug_reports"), any(BugReport.class));
+    verify(dbService).insert(eq(Database.BUG_REPORTS), any(BugReport.class));
     verify(mailService, never()).sendMail(anyString(), anyString(), anyString(), anyMap());
     verify(sseService).sendRefresh("BUG");
   }
@@ -162,7 +164,7 @@ class BugReportServiceTest {
         new AddBugReportRequestDTO(
             "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
     when(dbService.findByQuery(
-            eq("users"), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
+            eq(Database.USERS), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
         .thenReturn(List.of(admin, secondAdmin));
 
     bugReportService.addBugReport(request, "user-1");
@@ -192,7 +194,7 @@ class BugReportServiceTest {
         new AddBugReportRequestDTO(
             "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
     when(dbService.findByQuery(
-            eq("users"), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
+            eq(Database.USERS), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
         .thenReturn(List.of(admin, secondAdmin));
     doThrow(new RuntimeException("Mail error"))
         .when(mailService)
@@ -233,7 +235,7 @@ class BugReportServiceTest {
         new AddBugReportRequestDTO(
             "New Bug", "high", "Steps", "/test", "1.0.0", "Windows", "Chrome", "1920x1080");
     when(dbService.findByQuery(
-            eq("users"), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
+            eq(Database.USERS), eq(Map.of("selector", Map.of("role", Role.ADMIN))), eq(User.class)))
         .thenReturn(List.of(admin));
     doThrow(new RuntimeException("Mail error"))
         .when(mailService)
@@ -245,11 +247,11 @@ class BugReportServiceTest {
 
   @Test
   void deleteBugReport_Success() {
-    when(dbService.findById("bug_reports", "bug-1", BugReport.class)).thenReturn(bugReport);
+    when(dbService.findById(Database.BUG_REPORTS, "bug-1", BugReport.class)).thenReturn(bugReport);
 
     bugReportService.deleteBugReport("bug-1");
 
-    verify(dbService).delete("bug_reports", "bug-1", bugReport.getRev());
+    verify(dbService).delete(Database.BUG_REPORTS, "bug-1", bugReport.getRev());
     verify(sseService).sendRefresh("BUG");
   }
 
@@ -265,7 +267,8 @@ class BugReportServiceTest {
 
   @Test
   void deleteBugReport_NotFound_ThrowsNotFound() {
-    when(dbService.findById("bug_reports", "non-existent", BugReport.class)).thenReturn(null);
+    when(dbService.findById(Database.BUG_REPORTS, "non-existent", BugReport.class))
+        .thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> bugReportService.deleteBugReport("non-existent"));
   }
