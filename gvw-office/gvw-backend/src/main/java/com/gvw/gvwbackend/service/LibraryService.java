@@ -18,6 +18,7 @@ import com.gvw.gvwbackend.util.PDFGenerator;
 import java.text.Collator;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import lombok.Getter;
@@ -208,6 +209,10 @@ public class LibraryService {
       if (e instanceof ConflictException)
         throw new ConflictException(
             String.valueOf(ErrorDomain.LIBRARY.createCode(ErrorAction.CREATE, 409)));
+      if (e instanceof ExecutionException
+          && e.getCause() instanceof BadRequestException badRequest) {
+        throw badRequest;
+      }
       throw new RuntimeException(
           String.valueOf(ErrorDomain.LIBRARY.createCode(ErrorAction.CREATE, 500)), e);
     }

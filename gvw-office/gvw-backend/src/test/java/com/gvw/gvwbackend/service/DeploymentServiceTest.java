@@ -24,8 +24,8 @@ import com.gvw.gvwbackend.util.*;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalTime;
-import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -94,7 +94,7 @@ class DeploymentServiceTest {
   void getTodayDeployments_TodayDeploymentBeforeStartTime_ReturnsFormattedTime() {
     Deployment deployment =
         Deployment.builder()
-            .date(OffsetDateTime.now(fixedClock).toString())
+            .date(Instant.now(fixedClock).toString())
             .startTime(LocalTime.now(fixedClock).plusHours(1))
             .endTime(LocalTime.now(fixedClock).plusHours(2))
             .build();
@@ -112,7 +112,7 @@ class DeploymentServiceTest {
   void getTodayDeployments_PastDateDeployment_ReturnsEmptyList() {
     Deployment deployment =
         Deployment.builder()
-            .date(OffsetDateTime.now(fixedClock).minusDays(1).toString())
+            .date(Instant.now(fixedClock).minus(1, ChronoUnit.DAYS).toString())
             .startTime(LocalTime.now(fixedClock).plusHours(1))
             .endTime(LocalTime.now(fixedClock).plusHours(2))
             .build();
@@ -129,7 +129,7 @@ class DeploymentServiceTest {
   void getTodayDeployments_TodayDeploymentAfterStartTime_ReturnsEmptyList() {
     Deployment deployment =
         Deployment.builder()
-            .date(OffsetDateTime.now(fixedClock).toString())
+            .date(Instant.now(fixedClock).toString())
             .startTime(LocalTime.now(fixedClock).minusHours(1))
             .endTime(LocalTime.now(fixedClock).plusHours(1))
             .build();
