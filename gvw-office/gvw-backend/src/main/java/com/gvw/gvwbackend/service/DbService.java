@@ -6,6 +6,7 @@ import com.gvw.gvwbackend.exception.ConflictException;
 import com.gvw.gvwbackend.exception.DatabaseConnectionException;
 import com.gvw.gvwbackend.exception.DatabaseMappingException;
 import com.gvw.gvwbackend.model.helper.Database;
+import jakarta.annotation.PostConstruct;
 import java.net.ConnectException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,6 +55,7 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class DbService {
   private final ObjectMapper objectMapper;
+  private final ShutdownService shutdownService;
 
   private final RestTemplate restTemplate;
   private final String baseUrl;
@@ -61,12 +63,37 @@ public class DbService {
   public DbService(
       @Value("${couchdb.url}") String baseUrl,
       @Qualifier("dbRestTemplate") RestTemplate restTemplate,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      ShutdownService shutdownService) {
     this.restTemplate = restTemplate;
     this.baseUrl = baseUrl;
     this.objectMapper = objectMapper;
+    this.shutdownService = shutdownService;
 
     log.info("DB Service initialized");
+  }
+
+  /**
+   * Ensures that every CouchDB database defined by the {@link Database} enum exists.
+   *
+   * <p>Runs once during application startup. If any database cannot be verified or created, the
+   * application is shut down because the service cannot operate without its databases.
+   */
+  @PostConstruct
+  private void initialize() {
+    for (Database db : Database.values()) {
+      try {
+        ensureDatabaseExists(db);
+      } catch (Exception ex) {
+        log.error(
+            "An error occurred while ensuring that the database {} exist",
+            db.getDatabaseName(),
+            ex);
+        log.info("Shutting down after failed database initialization.");
+        shutdownService.forceShutdown(1);
+        break;
+      }
+    }
   }
 
   /**
@@ -281,6 +308,15 @@ public class DbService {
     return findByQuery(db, fullQuery, clazz);
   }
 
+  /**
+   * Retrieves the total number of documents in a CouchDB database.
+   *
+   * <p>Uses CouchDB's database info endpoint, which returns database metadata including the {@code
+   * doc_count} field.
+   *
+   * @param db target CouchDB database
+   * @return number of documents in the database, or 0 if the count cannot be determined
+   */
   private long getDocumentCount(Database db) {
     String url = String.format("%s/%s", baseUrl, db.getDatabaseName());
     Map<String, Object> resp =
@@ -290,6 +326,39 @@ public class DbService {
 
     Object count = resp.get("doc_count");
     return count instanceof Number number ? number.longValue() : 0;
+  }
+
+  /**
+   * Checks whether a CouchDB database exists and creates it if it does not.
+   *
+   * <p>Uses CouchDB's HEAD endpoint, which returns 200 for existing databases and 404 for missing
+   * ones. A 404 response triggers {@link #createDatabase(Database)}.
+   *
+   * @param db database to verify
+   */
+  private void ensureDatabaseExists(Database db) {
+    String url = String.format("%s/%s", baseUrl, db.getDatabaseName());
+    try {
+      safeExecute(
+          () -> restTemplate.exchange(url, HttpMethod.HEAD, null, Void.class),
+          db.getDatabaseName());
+    } catch (HttpClientErrorException.NotFound ex) {
+      createDatabase(db);
+    }
+  }
+
+  /**
+   * Creates a CouchDB database using CouchDB's PUT endpoint.
+   *
+   * <p>If the database already exists (for example when multiple instances start concurrently),
+   * CouchDB rejects the request and the error is propagated to the caller.
+   *
+   * @param db database to create
+   */
+  private void createDatabase(Database db) {
+    String url = String.format("%s/%s", baseUrl, db.getDatabaseName());
+    safeExecute(
+        () -> restTemplate.exchange(url, HttpMethod.PUT, null, Void.class), db.getDatabaseName());
   }
 
   /**

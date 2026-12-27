@@ -1,7 +1,9 @@
 package com.gvw.gvwbackend;
 
+import com.gvw.gvwbackend.service.DbService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest(
     properties = {
@@ -16,6 +18,10 @@ import org.springframework.boot.test.context.SpringBootTest;
       "GVW_DEPLOYMENT_BRANCH=main"
     })
 class GvwBackendApplicationTests {
+
+  // DbService's @PostConstruct verifies/creates CouchDB databases and shuts down the JVM on
+  // failure, which must not run in tests.
+  @MockitoBean private DbService dbService;
 
   @Test
   void contextLoads() {}

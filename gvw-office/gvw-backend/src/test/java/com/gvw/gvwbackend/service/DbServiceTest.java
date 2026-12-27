@@ -30,6 +30,8 @@ class DbServiceTest {
 
   @Mock private RestTemplate restTemplate;
 
+  @Mock private ShutdownService shutdownService;
+
   @Spy private ObjectMapper objectMapper = tools.jackson.databind.json.JsonMapper.builder().build();
 
   @InjectMocks private DbService dbService;
@@ -273,6 +275,69 @@ class DbServiceTest {
     assertThrows(
         DatabaseMappingException.class,
         () -> dbService.findByQuery(Database.USERS, query, Map.class));
+  }
+
+  @Test
+  void initialize_AllDatabasesExist_DoesNotCreateAny() {
+    when(restTemplate.exchange(anyString(), eq(HttpMethod.HEAD), isNull(), eq(Void.class)))
+        .thenReturn(ResponseEntity.ok().build());
+
+    ReflectionTestUtils.invokeMethod(dbService, "initialize");
+
+    verify(restTemplate, times(Database.values().length))
+        .exchange(anyString(), eq(HttpMethod.HEAD), isNull(), eq(Void.class));
+    verify(restTemplate, never())
+        .exchange(anyString(), eq(HttpMethod.PUT), isNull(), eq(Void.class));
+    verifyNoInteractions(shutdownService);
+  }
+
+  @Test
+  void initialize_MissingDatabase_CreatesIt() {
+    String missingUrl = BASE_URL + "/" + Database.MEMBERS.getDatabaseName();
+
+    when(restTemplate.exchange(anyString(), eq(HttpMethod.HEAD), isNull(), eq(Void.class)))
+        .thenReturn(ResponseEntity.ok().build());
+    when(restTemplate.exchange(eq(missingUrl), eq(HttpMethod.HEAD), isNull(), eq(Void.class)))
+        .thenThrow(notFound());
+    when(restTemplate.exchange(eq(missingUrl), eq(HttpMethod.PUT), isNull(), eq(Void.class)))
+        .thenReturn(ResponseEntity.ok().build());
+
+    ReflectionTestUtils.invokeMethod(dbService, "initialize");
+
+    verify(restTemplate).exchange(eq(missingUrl), eq(HttpMethod.PUT), isNull(), eq(Void.class));
+    verifyNoInteractions(shutdownService);
+  }
+
+  @Test
+  void initialize_DatabaseCheckFails_ShutsDownAndStops() {
+    when(restTemplate.exchange(anyString(), eq(HttpMethod.HEAD), isNull(), eq(Void.class)))
+        .thenThrow(new ResourceAccessException("Connection refused", new ConnectException()));
+
+    ReflectionTestUtils.invokeMethod(dbService, "initialize");
+
+    verify(shutdownService).forceShutdown(1);
+    verify(restTemplate, times(1))
+        .exchange(anyString(), eq(HttpMethod.HEAD), isNull(), eq(Void.class));
+  }
+
+  @Test
+  void initialize_CreateDatabaseFails_ShutsDown() {
+    String url = BASE_URL + "/" + Database.USERS.getDatabaseName();
+
+    when(restTemplate.exchange(eq(url), eq(HttpMethod.HEAD), isNull(), eq(Void.class)))
+        .thenThrow(notFound());
+    when(restTemplate.exchange(eq(url), eq(HttpMethod.PUT), isNull(), eq(Void.class)))
+        .thenThrow(new ResourceAccessException("Connection refused", new ConnectException()));
+
+    ReflectionTestUtils.invokeMethod(dbService, "initialize");
+
+    verify(shutdownService).forceShutdown(1);
+  }
+
+  private static HttpClientErrorException.NotFound notFound() {
+    return (HttpClientErrorException.NotFound)
+        HttpClientErrorException.create(
+            HttpStatus.NOT_FOUND, "Not Found", HttpHeaders.EMPTY, null, null);
   }
 
   @Test
