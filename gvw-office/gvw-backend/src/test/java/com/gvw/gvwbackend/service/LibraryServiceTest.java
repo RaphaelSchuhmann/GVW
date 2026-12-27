@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -142,17 +141,14 @@ class LibraryServiceTest {
   @Test
   void createScore_Success() {
     AddScoreRequestDTO request =
-        new AddScoreRequestDTO(
-            "New Score", "New Artist", "SATB", List.of("Soprano"), false, 1);
+        new AddScoreRequestDTO("New Score", "New Artist", "SATB", List.of("Soprano"), false, 1);
 
     CompletableFuture<String> future = new CompletableFuture<>();
     future.complete("N001");
 
     when(dbService.findByQuery(
             "library",
-            Map.of(
-                "selector",
-                Map.of("title", "New Score", "artist", "New Artist")),
+            Map.of("selector", Map.of("title", "New Score", "artist", "New Artist")),
             Score.class))
         .thenReturn(List.of());
     when(scoreIdService.enqueueScoreIdRequest(eq("New Score"), any())).thenReturn(future);
@@ -169,13 +165,10 @@ class LibraryServiceTest {
   @Test
   void createScore_Duplicate_ThrowsConflict() {
     AddScoreRequestDTO request =
-        new AddScoreRequestDTO(
-            "Test Score", "Test Artist", "SATB", List.of("Soprano"), false, 1);
+        new AddScoreRequestDTO("Test Score", "Test Artist", "SATB", List.of("Soprano"), false, 1);
     when(dbService.findByQuery(
             "library",
-            Map.of(
-                "selector",
-                Map.of("title", "Test Score", "artist", "Test Artist")),
+            Map.of("selector", Map.of("title", "Test Score", "artist", "Test Artist")),
             Score.class))
         .thenReturn(List.of(score));
 
@@ -229,14 +222,7 @@ class LibraryServiceTest {
   void updateScore_NotFound_ThrowsNotFound() {
     UpdateScoreRequestDTO request =
         new UpdateScoreRequestDTO(
-            "non-existent",
-            "Title",
-            "Artist",
-            "SATB",
-            List.of("Soprano"),
-            1,
-            false,
-            "1-abc");
+            "non-existent", "Title", "Artist", "SATB", List.of("Soprano"), 1, false, "1-abc");
     when(dbService.findById("library", "non-existent", Score.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> libraryService.updateScore(request, null, null));

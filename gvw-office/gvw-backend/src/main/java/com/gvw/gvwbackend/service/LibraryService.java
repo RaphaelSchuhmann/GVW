@@ -18,7 +18,6 @@ import com.gvw.gvwbackend.util.PDFGenerator;
 import java.text.Collator;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import lombok.Getter;
@@ -178,7 +177,8 @@ public class LibraryService {
     List<File> metaList = new ArrayList<>();
     try {
       log.debug("Generating new score id");
-      CompletableFuture<String> future = scoreIdService.enqueueScoreIdRequest(request.title(), ErrorAction.CREATE);
+      CompletableFuture<String> future =
+          scoreIdService.enqueueScoreIdRequest(request.title(), ErrorAction.CREATE);
       String scoreId = future.get(10, TimeUnit.SECONDS);
 
       log.debug("Storing score files");
@@ -420,8 +420,7 @@ public class LibraryService {
    * @return true if an identical score already exists
    */
   private boolean existsInLibrary(String title, String artist) {
-    Map<String, Object> query =
-        Map.of("selector", Map.of("title", title, "artist", artist));
+    Map<String, Object> query = Map.of("selector", Map.of("title", title, "artist", artist));
     List<Score> result = dbService.findByQuery("library", query, Score.class);
 
     return result != null && !result.isEmpty();
