@@ -86,7 +86,6 @@
      * from the number of selected voices when submitting the form.
      *
      * @type {{
-     *   scoreId: string,
      *   title: string,
      *   artist: string,
      *   type: string,
@@ -96,7 +95,6 @@
      * }}
      */
     let scoreInput = $state({
-        scoreId: "",
         title: "",
         artist: "",
         type: "",
@@ -121,7 +119,6 @@
      * Derived boolean indicating whether the save action should be disabled.
      *
      * The save button is disabled unless all required fields are filled:
-     * - scoreId
      * - title
      * - artist
      * - type
@@ -130,7 +127,6 @@
      * @type {boolean}
      */
     const saveDisabled = $derived(!(
-        scoreInput.scoreId &&
         scoreInput.title &&
         scoreInput.artist &&
         scoreInput.type &&
@@ -147,7 +143,6 @@
      */
     function resetAddInputs() {
         scoreInput = {
-            scoreId: "",
             title: "",
             artist: "",
             type: "",
@@ -343,7 +338,6 @@
 
 <Modal title="Neue Noten hinzufügen" subTitle="Erfassen Sie hier die Details der Noten"
        width="2/5" bind:this={addScoreModal} extraFunction={resetAddInputs}>
-    <Input title="Noten ID" placeholder="T01" bind:value={scoreInput.scoreId} />
     <Input title="Titel" placeholder="The Final Countdown" bind:value={scoreInput.title} marginTop="5" />
     <Input title="Komponist/Band" placeholder="Europe" bind:value={scoreInput.artist} marginTop="5" />
     <Dropdown title="Kategorie" options={getLibraryCategories(false)}

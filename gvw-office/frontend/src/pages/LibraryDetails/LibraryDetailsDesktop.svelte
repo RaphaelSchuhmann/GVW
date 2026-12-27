@@ -24,7 +24,6 @@
     import Spinner from "../../components/Spinner.svelte";
     import ChipPicker from "../../components/ChipPicker.svelte";
     import { libraryStore } from "../../stores/library.svelte.js";
-    import { resetMemberPassword } from "../../services/membersService.svelte.js";
     import ToolbarButton from "../../components/ToolbarButton.svelte";
 
     let {
@@ -263,7 +262,7 @@
                 {#if !isEditing && (user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor")}
                     <div class="flex items-center gap-2 w-full">
                         <ToolbarButton type="primary" position="start" tooltip="Noteneintrag bearbeiten" onclick={startEditing}>
-                            <span class="material-symbols-rounded text-icon-dt-5">person_edit</span>
+                            <span class="material-symbols-rounded text-icon-dt-5">edit_square</span>
                         </ToolbarButton>
                         <ToolbarButton type="delete" position="center" tooltip="Noteneintrag löschen" onclick={startDelete}>
                             <span class="material-symbols-rounded text-icon-dt-5">delete</span>
@@ -308,7 +307,6 @@
                     <FileSelector title="Noten" page="library" wrapContent={true}
                                   bind:files={scoreData.files} allowEditing={false} documentId={scoreData.id} />
                 {:else}
-                    <Input title="Noten ID" placeholder="T01" bind:value={draft.scoreId} />
                     <Input title="Titel" placeholder="The Final Countdown" bind:value={draft.title} />
                     <Input title="Komponist/Band" placeholder="Europe" bind:value={draft.artist} />
                     <Dropdown title="Kategorie" options={getLibraryCategories(false)}

@@ -2,10 +2,12 @@ package com.gvw.gvwbackend.configuration;
 
 import com.gvw.gvwbackend.service.JwtService;
 import java.net.http.HttpClient;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.http.client.support.BasicAuthenticationInterceptor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -34,7 +36,11 @@ public class AppConfig {
   @Qualifier("dbRestTemplate")
   public RestTemplate dbRestTemplate(
       @Value("${couchdb.user}") String user, @Value("${couchdb.password}") String password) {
-    RestTemplate restTemplate = new RestTemplate();
+    SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+    requestFactory.setConnectTimeout(Duration.ofSeconds(5));
+    requestFactory.setReadTimeout(Duration.ofSeconds(10));
+
+    RestTemplate restTemplate = new RestTemplate(requestFactory);
     restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(user, password));
     return restTemplate;
   }

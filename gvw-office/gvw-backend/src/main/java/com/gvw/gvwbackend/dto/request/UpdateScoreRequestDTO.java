@@ -8,7 +8,6 @@ import java.util.List;
 
 public record UpdateScoreRequestDTO(
     @NotBlank String id,
-    @NotBlank String scoreId,
     @NotBlank String title,
     @NotBlank String artist,
     @NotBlank String type,

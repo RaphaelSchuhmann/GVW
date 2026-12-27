@@ -232,7 +232,7 @@
                 {#if !isEditing && (user.role === "board_member" || user.role === "admin")}
                     <div class="flex items-center gap-2 w-full">
                         <ToolbarButton type="primary" position="start" tooltip="Veranstaltung bearbeiten" onclick={startEditing}>
-                            <span class="material-symbols-rounded text-icon-dt-5">person_edit</span>
+                            <span class="material-symbols-rounded text-icon-dt-5">edit_calendar</span>
                         </ToolbarButton>
                         <ToolbarButton type="delete" position="end" tooltip="Veranstaltung löschen" onclick={startDeletingEvent}>
                             <span class="material-symbols-rounded text-icon-dt-5">delete</span>

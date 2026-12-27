@@ -20,6 +20,7 @@ DATABASES = [
     "help_center",
     "feedbacks",
     "bug_reports",
+    "score_id_counters"
 ]
 
 APP_SETTINGS_DB = "app_settings"

@@ -33,6 +33,6 @@ public class WebMvcConfig implements WebMvcConfigurer {
     registry
         .addInterceptor(maintenanceInterceptor)
         .addPathPatterns("/**")
-        .excludePathPatterns("/internal/deployment/**");
+        .excludePathPatterns("/internal/**");
   }
 }

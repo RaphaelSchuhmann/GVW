@@ -7,7 +7,6 @@ import jakarta.validation.constraints.Positive;
 import java.util.List;
 
 public record AddScoreRequestDTO(
-    @NotBlank String scoreId,
     @NotBlank String title,
     @NotBlank String artist,
     @NotBlank String type,

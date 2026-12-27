@@ -17,9 +17,9 @@ import com.gvw.gvwbackend.model.helper.GVWHttpResponse;
 import com.gvw.gvwbackend.state.MaintenanceState;
 import com.gvw.gvwbackend.util.*;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -133,9 +133,7 @@ public class DeploymentService {
 
     for (Deployment deployment : deployments) {
       LocalDate inputDate =
-          OffsetDateTime.parse(deployment.getDate())
-              .atZoneSameInstant(ZoneOffset.UTC)
-              .toLocalDate();
+          Instant.parse(deployment.getDate()).atZone(ZoneOffset.UTC).toLocalDate();
 
       boolean isToday = inputDate.equals(LocalDate.now(clock.withZone(ZoneOffset.UTC)));
       boolean isBeforeTargetTime =
@@ -196,7 +194,7 @@ public class DeploymentService {
    * @param b The second deployment to compare.
    * @return A negative value if {@code a} should appear before {@code b}, positive if after.
    */
-  private static int compareDeployments(Deployment a, Deployment b) {
+  public static int compareDeployments(Deployment a, Deployment b) {
     int groupA = deploymentGroup(a.getStatus());
     int groupB = deploymentGroup(b.getStatus());
     if (groupA != groupB) {
@@ -240,9 +238,7 @@ public class DeploymentService {
    * @return The deployment's local date in UTC.
    */
   private static LocalDate deploymentDate(Deployment deployment) {
-    return OffsetDateTime.parse(deployment.getDate())
-        .atZoneSameInstant(ZoneOffset.UTC)
-        .toLocalDate();
+    return Instant.parse(deployment.getDate()).atZone(ZoneOffset.UTC).toLocalDate();
   }
 
   /**

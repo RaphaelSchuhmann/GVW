@@ -17,6 +17,9 @@ import com.gvw.gvwbackend.util.FileUtils;
 import com.gvw.gvwbackend.util.PDFGenerator;
 import java.text.Collator;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +48,7 @@ public class LibraryService {
   private final FileUtils fileUtils;
   private final PDFGenerator pdfGenerator;
   private final TemplateEngine templateEngine;
+  private final ScoreIdService scoreIdService;
 
   private static final Collator germanCollator = createGermanCollator();
 
@@ -67,13 +71,15 @@ public class LibraryService {
       FileUtils fileUtils,
       PDFGenerator pdfGenerator,
       TemplateEngine templateEngine,
-      AppSettingsService appSettingsService) {
+      AppSettingsService appSettingsService,
+      ScoreIdService scoreIdService) {
     this.dbService = dbService;
     this.sseService = sseService;
     this.fileUtils = fileUtils;
     this.templateEngine = templateEngine;
     this.pdfGenerator = pdfGenerator;
     this.appSettingsService = appSettingsService;
+    this.scoreIdService = scoreIdService;
   }
 
   /**
@@ -164,20 +170,26 @@ public class LibraryService {
    * @throws RuntimeException if creation fails internally
    */
   public void createScore(AddScoreRequestDTO request, List<MultipartFile> files) {
-    if (existsInLibrary(request.scoreId(), request.title(), request.artist())) {
+    if (existsInLibrary(request.title(), request.artist(), request.isMixedChoir())) {
       throw new ConflictException(
           String.valueOf(ErrorDomain.LIBRARY.createCode(ErrorAction.CREATE, 409)));
     }
 
     List<File> metaList = new ArrayList<>();
+    String scoreId = null;
     try {
+      log.debug("Generating new score id");
+      CompletableFuture<String> future =
+          scoreIdService.enqueueScoreIdRequest(request.title(), ErrorAction.CREATE);
+      scoreId = future.get(10, TimeUnit.SECONDS);
+
       log.debug("Storing score files");
       metaList = fileUtils.storeFiles(files, scoresDir, ErrorDomain.LIBRARY, ErrorAction.CREATE);
       log.debug("Score files stored successfully");
 
       Score score =
           Score.builder()
-              .scoreId(request.scoreId())
+              .scoreId(scoreId)
               .title(request.title())
               .artist(request.artist())
               .type(request.type())
@@ -191,15 +203,49 @@ public class LibraryService {
 
       sseService.sendRefresh("SCORES");
     } catch (Exception e) {
-      for (File orphan : metaList) {
-        fileUtils.deleteFile(orphan.getId() + "." + orphan.getExtension(), scoresDir);
+      if (isScoreCommitted(scoreId)) {
+        log.warn(
+            "Score {} was committed despite the failed create request; keeping its files", scoreId);
+      } else {
+        for (File orphan : metaList) {
+          fileUtils.deleteFile(orphan.getId() + "." + orphan.getExtension(), scoresDir);
+        }
       }
 
       if (e instanceof ConflictException)
         throw new ConflictException(
             String.valueOf(ErrorDomain.LIBRARY.createCode(ErrorAction.CREATE, 409)));
+      if (e instanceof ExecutionException
+          && e.getCause() instanceof BadRequestException badRequest) {
+        throw badRequest;
+      }
       throw new RuntimeException(
           String.valueOf(ErrorDomain.LIBRARY.createCode(ErrorAction.CREATE, 500)), e);
+    }
+  }
+
+  /**
+   * Checks whether a score document with the given score ID was committed to the library.
+   *
+   * <p>Used to reconcile uncertain insert outcomes (e.g. a timed-out CouchDB request): if the
+   * document exists, its files must be preserved. Returns {@code true} when the lookup itself
+   * fails, since the commit status is then unknown and deleting files could break a stored score.
+   *
+   * @param scoreId the generated score identifier
+   * @return true if a committed score exists or the commit status cannot be determined
+   */
+  private boolean isScoreCommitted(String scoreId) {
+    if (scoreId == null || scoreId.isBlank()) {
+      return false;
+    }
+
+    try {
+      Map<String, Object> query = Map.of("selector", Map.of("scoreId", scoreId));
+      List<Score> result = dbService.findByQuery("library", query, Score.class);
+      return result != null && !result.isEmpty();
+    } catch (Exception ex) {
+      log.warn("Failed to verify commit status of score {}", scoreId, ex);
+      return true;
     }
   }
 
@@ -274,7 +320,6 @@ public class LibraryService {
 
       score.setRev(request.rev());
       score.setFiles(updatedFileList);
-      score.setScoreId(request.scoreId());
       score.setTitle(request.title());
       score.setArtist(request.artist());
       score.setType(request.type());
@@ -406,14 +451,14 @@ public class LibraryService {
   /**
    * Checks whether a score with the given identifying metadata already exists.
    *
-   * @param scoreId external score identifier
    * @param title score title
    * @param artist score artist
+   * @param isMixedChoir score flag indicating whether it is for a mixed choir or mens choir
    * @return true if an identical score already exists
    */
-  private boolean existsInLibrary(String scoreId, String title, String artist) {
+  private boolean existsInLibrary(String title, String artist, boolean isMixedChoir) {
     Map<String, Object> query =
-        Map.of("selector", Map.of("scoreId", scoreId, "title", title, "artist", artist));
+        Map.of("selector", Map.of("title", title, "artist", artist, "isMixedChoir", isMixedChoir));
     List<Score> result = dbService.findByQuery("library", query, Score.class);
 
     return result != null && !result.isEmpty();
@@ -437,7 +482,15 @@ public class LibraryService {
       return "#";
     }
 
-    return scoreId.trim().substring(0, 1).toUpperCase(Locale.GERMANY);
+    String key = scoreId.trim().substring(0, 1);
+
+    return switch (key) {
+      case "Ä", "ä" -> "A";
+      case "Ö", "ö" -> "O";
+      case "Ü", "ü" -> "U";
+      case "ß", "ẞ" -> "S";
+      default -> key.toUpperCase(Locale.GERMANY);
+    };
   }
 
   /**

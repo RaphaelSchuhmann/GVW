@@ -259,7 +259,7 @@
             {#if !isEditing && (user.role === "board_member" || user.role === "admin" || user.role === "librarian" || user.role === "conductor")}
                 <div class="flex items-center gap-2 w-full">
                     <ToolbarButton type="primary" position="start" tooltip="Noteneintrag bearbeiten" onclick={startEditing}>
-                        <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">person_edit</span>
+                        <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">edit_square</span>
                     </ToolbarButton>
                     <ToolbarButton type="delete" position="center" tooltip="Noteneintrag löschen" onclick={startDelete}>
                         <span class="material-symbols-rounded min-[500px]:text-icon-dt-5">delete</span>
