@@ -334,6 +334,25 @@ class DbServiceTest {
     verify(shutdownService).forceShutdown(1);
   }
 
+  @Test
+  void initialize_CreateDatabaseFailsButExists_DoesNotShutDown() {
+    String url = BASE_URL + "/" + Database.USERS.getDatabaseName();
+
+    when(restTemplate.exchange(anyString(), eq(HttpMethod.HEAD), isNull(), eq(Void.class)))
+        .thenReturn(ResponseEntity.ok().build());
+    when(restTemplate.exchange(eq(url), eq(HttpMethod.HEAD), isNull(), eq(Void.class)))
+        .thenThrow(notFound())
+        .thenReturn(ResponseEntity.ok().build());
+    when(restTemplate.exchange(eq(url), eq(HttpMethod.PUT), isNull(), eq(Void.class)))
+        .thenThrow(new ResourceAccessException("Connection refused", new ConnectException()));
+
+    ReflectionTestUtils.invokeMethod(dbService, "initialize");
+
+    verify(restTemplate, times(2))
+        .exchange(eq(url), eq(HttpMethod.HEAD), isNull(), eq(Void.class));
+    verifyNoInteractions(shutdownService);
+  }
+
   private static HttpClientErrorException.NotFound notFound() {
     return (HttpClientErrorException.NotFound)
         HttpClientErrorException.create(

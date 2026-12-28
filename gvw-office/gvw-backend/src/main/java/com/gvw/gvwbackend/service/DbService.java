@@ -351,14 +351,27 @@ public class DbService {
    * Creates a CouchDB database using CouchDB's PUT endpoint.
    *
    * <p>If the database already exists (for example when multiple instances start concurrently),
-   * CouchDB rejects the request and the error is propagated to the caller.
+   * CouchDB rejects the request with a 412 response. In that case existence is confirmed with a
+   * follow-up HEAD request and initialization continues. Any other creation failure, or a failure
+   * that cannot be confirmed, is propagated to the caller.
    *
    * @param db database to create
    */
   private void createDatabase(Database db) {
     String url = String.format("%s/%s", baseUrl, db.getDatabaseName());
-    safeExecute(
-        () -> restTemplate.exchange(url, HttpMethod.PUT, null, Void.class), db.getDatabaseName());
+    try {
+      safeExecute(
+          () -> restTemplate.exchange(url, HttpMethod.PUT, null, Void.class), db.getDatabaseName());
+    } catch (DatabaseConnectionException ex) {
+      try {
+        safeExecute(
+            () -> restTemplate.exchange(url, HttpMethod.HEAD, null, Void.class),
+            db.getDatabaseName());
+        log.info("Database {} already exists, continuing initialization", db.getDatabaseName());
+      } catch (HttpClientErrorException.NotFound notFound) {
+        throw ex;
+      }
+    }
   }
 
   /**
