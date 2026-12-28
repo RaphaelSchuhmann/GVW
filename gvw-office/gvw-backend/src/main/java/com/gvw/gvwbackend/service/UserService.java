@@ -10,6 +10,7 @@ import com.gvw.gvwbackend.mapper.UserMapper;
 import com.gvw.gvwbackend.model.Member;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -95,7 +96,7 @@ public class UserService {
    * @return collection of users formatted for administration views
    */
   public List<UserManagerResponseDTO> getUsers() {
-    List<User> users = dbService.findAll("users", User.class);
+    List<User> users = dbService.findAll(Database.USERS, User.class);
 
     // Collect non-empty memberIds
     Set<String> memberIds =
@@ -110,7 +111,7 @@ public class UserService {
             ? Set.of()
             : dbService
                 .findByQuery(
-                    "members",
+                    Database.MEMBERS,
                     Map.of("selector", Map.of("_id", Map.of("$in", memberIds))),
                     Member.class)
                 .stream()
@@ -195,7 +196,7 @@ public class UserService {
   private void addUser(AddUserRequestDTO request, String memberId) {
     List<User> usersWithRequestMail =
         dbService.findByQuery(
-            "users", Map.of("selector", Map.of("email", request.email())), User.class);
+            Database.USERS, Map.of("selector", Map.of("email", request.email())), User.class);
 
     if (!usersWithRequestMail.isEmpty()) {
       throw new ConflictException(
@@ -213,7 +214,7 @@ public class UserService {
     user.setPassword(passwordEncoder.encode(temporaryPassword));
     user.setUserActive(true);
 
-    dbService.insert("users", user);
+    dbService.insert(Database.USERS, user);
 
     log.debug("Sending new user email");
     mailService.sendMail(
@@ -294,7 +295,7 @@ public class UserService {
     user.setPassword(passwordEncoder.encode(temporaryPassword));
     user.setChangePassword(true);
 
-    String rev = dbService.update("users", user.getId(), user);
+    String rev = dbService.update(Database.USERS, user.getId(), user);
 
     log.debug("Sending password reset email");
     mailService.sendMail(
@@ -332,7 +333,7 @@ public class UserService {
     if (!user.getEmail().equalsIgnoreCase(request.email())) {
       List<User> conflicts =
           dbService.findByQuery(
-              "users", Map.of("selector", Map.of("email", request.email())), User.class);
+              Database.USERS, Map.of("selector", Map.of("email", request.email())), User.class);
       if (conflicts.stream().anyMatch(u -> !u.getId().equals(user.getId()))) {
         throw new ConflictException(
             String.valueOf(ErrorDomain.USER.createCode(ErrorAction.UPDATE, 409)));
@@ -343,7 +344,7 @@ public class UserService {
 
     user.setRev(request.rev());
 
-    String rev = dbService.update("users", user.getId(), user);
+    String rev = dbService.update(Database.USERS, user.getId(), user);
 
     sseService.sendRefresh("USER");
 
@@ -374,7 +375,7 @@ public class UserService {
           String.valueOf(ErrorDomain.USER.createCode(ErrorAction.DELETE, 400)));
     }
 
-    dbService.delete("users", user.getId(), user.getRev());
+    dbService.delete(Database.USERS, user.getId(), user.getRev());
 
     sseService.sendRefresh("USER");
   }
@@ -395,7 +396,7 @@ public class UserService {
 
     List<User> users =
         dbService.findByQuery(
-            "users", Map.of("selector", Map.of("userId", id), "limit", 1), User.class);
+            Database.USERS, Map.of("selector", Map.of("userId", id), "limit", 1), User.class);
     if (users == null || users.isEmpty()) {
       log.debug("Resolving user ID to email failed: no matchin user found");
       return "";
@@ -414,7 +415,7 @@ public class UserService {
    */
   private User getUserByMemberId(String memberId, ErrorAction action) {
     Map<String, Object> query = Map.of("selector", Map.of("memberId", memberId), "limit", 1);
-    List<User> users = dbService.findByQuery("users", query, User.class);
+    List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
 
     if (users == null || users.isEmpty())
       throw new NotFoundException(String.valueOf(ErrorDomain.USER.createCode(action, 404)));
@@ -435,7 +436,7 @@ public class UserService {
    */
   public User getUserByUserId(String userId, ErrorAction action) {
     Map<String, Object> query = Map.of("selector", Map.of("userId", userId), "limit", 1);
-    List<User> users = dbService.findByQuery("users", query, User.class);
+    List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
 
     if (users == null || users.isEmpty())
       throw new NotFoundException(String.valueOf(ErrorDomain.USER.createCode(action, 404)));
@@ -456,7 +457,7 @@ public class UserService {
    */
   private User getUserByID(String id, ErrorAction action) {
     log.debug("Looking up user by database ID: {}", id);
-    User user = dbService.findById("users", id, User.class);
+    User user = dbService.findById(Database.USERS, id, User.class);
     log.debug("User lookup returned: {}", user != null ? "user found" : "null");
 
     if (user == null) {
@@ -478,7 +479,7 @@ public class UserService {
     if (memberId == null || memberId.isBlank()) return true;
 
     Map<String, Object> query = Map.of("selector", Map.of("_id", memberId));
-    List<Member> members = dbService.findByQuery("members", query, Member.class);
+    List<Member> members = dbService.findByQuery(Database.MEMBERS, query, Member.class);
 
     return members == null || members.isEmpty();
   }

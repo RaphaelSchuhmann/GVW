@@ -16,6 +16,7 @@ import com.gvw.gvwbackend.model.Member;
 import com.gvw.gvwbackend.model.MemberStatus;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
+import com.gvw.gvwbackend.model.helper.Database;
 import com.gvw.gvwbackend.model.helper.MemberDateType;
 import com.gvw.gvwbackend.util.PDFGenerator;
 import java.io.ByteArrayOutputStream;
@@ -85,7 +86,7 @@ class MemberServiceTest {
 
   @Test
   void getMembers_Success() {
-    when(dbService.findAll("members", Member.class)).thenReturn(List.of(member));
+    when(dbService.findAll(Database.MEMBERS, Member.class)).thenReturn(List.of(member));
 
     List<MemberResponseDTO> result = memberService.getMembers();
 
@@ -96,7 +97,7 @@ class MemberServiceTest {
 
   @Test
   void getMembers_Empty_ReturnsEmptyList() {
-    when(dbService.findAll("members", Member.class)).thenReturn(List.of());
+    when(dbService.findAll(Database.MEMBERS, Member.class)).thenReturn(List.of());
 
     List<MemberResponseDTO> result = memberService.getMembers();
 
@@ -120,19 +121,19 @@ class MemberServiceTest {
             false,
             "");
     when(dbService.findByQuery(
-            "users",
+            Database.USERS,
             Map.of("selector", Map.of("email", "jane@example.com"), "limit", 1),
             User.class))
         .thenReturn(List.of());
     when(dbService.findByQuery(
-            "members",
+            Database.MEMBERS,
             Map.of("selector", Map.of("email", "jane@example.com"), "limit", 1),
             Member.class))
         .thenReturn(List.of(member));
 
     memberService.addMember(request);
 
-    verify(dbService).insert(eq("members"), any(Member.class));
+    verify(dbService).insert(eq(Database.MEMBERS), any(Member.class));
     verify(userService).addLinkedUser(eq(request), eq("member-1"));
     verify(sseService).sendRefresh("MEMBERS");
   }
@@ -154,7 +155,7 @@ class MemberServiceTest {
             false,
             "");
     when(dbService.findByQuery(
-            "users",
+            Database.USERS,
             Map.of("selector", Map.of("email", "john@example.com"), "limit", 1),
             User.class))
         .thenReturn(List.of(user));
@@ -164,15 +165,17 @@ class MemberServiceTest {
 
   @Test
   void deleteMember_Success() {
-    when(dbService.findById("members", "member-1", Member.class)).thenReturn(member);
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("memberId", "member-1"), "limit", 1), User.class))
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
+            User.class))
         .thenReturn(List.of(user));
 
     memberService.deleteMember("member-1");
 
-    verify(dbService).delete("members", "member-1", "1-abc");
-    verify(dbService).delete("users", "user-1", user.getRev());
+    verify(dbService).delete(Database.MEMBERS, "member-1", "1-abc");
+    verify(dbService).delete(Database.USERS, "user-1", user.getRev());
     verify(sseService).sendRefresh("MEMBERS");
   }
 
@@ -183,7 +186,7 @@ class MemberServiceTest {
 
   @Test
   void deleteMember_NotFound_ThrowsNotFound() {
-    when(dbService.findById("members", "non-existent", Member.class)).thenReturn(null);
+    when(dbService.findById(Database.MEMBERS, "non-existent", Member.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> memberService.deleteMember("non-existent"));
   }
@@ -206,12 +209,14 @@ class MemberServiceTest {
             false,
             "",
             "1-abc");
-    when(dbService.findById("members", "member-1", Member.class)).thenReturn(member);
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("memberId", "member-1"), "limit", 1), User.class))
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
+            User.class))
         .thenReturn(List.of(user));
-    when(dbService.update("members", "member-1", member)).thenReturn("2-def");
-    when(dbService.update("users", "user-1", user)).thenReturn("2-ghi");
+    when(dbService.update(Database.MEMBERS, "member-1", member)).thenReturn("2-def");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-ghi");
 
     List<String> result = memberService.updateMember(request);
 
@@ -239,19 +244,21 @@ class MemberServiceTest {
             false,
             "",
             "1-abc");
-    when(dbService.findById("members", "non-existent", Member.class)).thenReturn(null);
+    when(dbService.findById(Database.MEMBERS, "non-existent", Member.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> memberService.updateMember(request));
   }
 
   @Test
   void updateMemberStatus_Success() {
-    when(dbService.findById("members", "member-1", Member.class)).thenReturn(member);
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("memberId", "member-1"), "limit", 1), User.class))
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
+            User.class))
         .thenReturn(List.of(user));
-    when(dbService.update("members", "member-1", member)).thenReturn("2-def");
-    when(dbService.update("users", "user-1", user)).thenReturn("2-ghi");
+    when(dbService.update(Database.MEMBERS, "member-1", member)).thenReturn("2-def");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-ghi");
 
     List<String> result = memberService.updateMemberStatus("member-1", "1-abc");
 
@@ -267,7 +274,7 @@ class MemberServiceTest {
 
   @Test
   void updateMemberStatus_NotFound_ThrowsNotFound() {
-    when(dbService.findById("members", "non-existent", Member.class)).thenReturn(null);
+    when(dbService.findById(Database.MEMBERS, "non-existent", Member.class)).thenReturn(null);
 
     assertThrows(
         NotFoundException.class, () -> memberService.updateMemberStatus("non-existent", "1-abc"));
@@ -281,7 +288,8 @@ class MemberServiceTest {
 
   @Test
   void getMemberDates_NoMembers_ReturnsEmptyList() {
-    when(dbService.findAllByQuery(eq("members"), anyMap(), eq(Member.class))).thenReturn(List.of());
+    when(dbService.findAllByQuery(eq(Database.MEMBERS), anyMap(), eq(Member.class)))
+        .thenReturn(List.of());
 
     assertTrue(memberService.getMemberDates(year).isEmpty());
   }
@@ -518,7 +526,7 @@ class MemberServiceTest {
     member.setMarriedSince("2000-06-15T00:00:00.000Z");
     member.setRole(Role.SECRETARY);
 
-    when(dbService.findById("members", "member-1", Member.class)).thenReturn(member);
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
     when(templateEngine.process(eq("pdf/member/memberPdf"), any(Context.class)))
         .thenReturn("<html>member</html>");
 
@@ -561,7 +569,7 @@ class MemberServiceTest {
     member.setIsMarried(false);
     member.setMarriedSince(null);
 
-    when(dbService.findById("members", "member-1", Member.class)).thenReturn(member);
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
     when(templateEngine.process(eq("pdf/member/memberPdf"), any(Context.class)))
         .thenReturn("<html>member</html>");
     when(pdfGenerator.generatePdf("<html>member</html>")).thenReturn(new ByteArrayOutputStream());
@@ -584,7 +592,7 @@ class MemberServiceTest {
     member.setJoined(null);
     member.setIsMarried(false);
 
-    when(dbService.findById("members", "member-1", Member.class)).thenReturn(member);
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
     when(templateEngine.process(eq("pdf/member/memberPdf"), any(Context.class)))
         .thenReturn("<html>member</html>");
     when(pdfGenerator.generatePdf("<html>member</html>")).thenReturn(new ByteArrayOutputStream());
@@ -607,7 +615,7 @@ class MemberServiceTest {
 
   @Test
   void getMemberPdf_NotFound_ThrowsNotFound() {
-    when(dbService.findById("members", "missing", Member.class)).thenReturn(null);
+    when(dbService.findById(Database.MEMBERS, "missing", Member.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> memberService.getMemberPdf("missing"));
   }
@@ -617,7 +625,7 @@ class MemberServiceTest {
     member.setBirthdate("1990-01-01T00:00:00.000Z");
     member.setIsMarried(false);
 
-    when(dbService.findById("members", "member-1", Member.class)).thenReturn(member);
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
     when(templateEngine.process(eq("pdf/member/memberPdf"), any(Context.class)))
         .thenReturn("<html>member</html>");
     when(pdfGenerator.generatePdf("<html>member</html>"))
@@ -638,7 +646,7 @@ class MemberServiceTest {
   }
 
   private void mockMemberDates(Member... members) {
-    when(dbService.findAllByQuery(eq("members"), anyMap(), eq(Member.class)))
+    when(dbService.findAllByQuery(eq(Database.MEMBERS), anyMap(), eq(Member.class)))
         .thenReturn(List.of(members));
   }
 }

@@ -10,6 +10,7 @@ import com.gvw.gvwbackend.exception.BadRequestException;
 import com.gvw.gvwbackend.exception.NotFoundException;
 import com.gvw.gvwbackend.mapper.EventMapper;
 import com.gvw.gvwbackend.model.Event;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.util.List;
@@ -51,7 +52,7 @@ class EventServiceTest {
 
   @Test
   void allEvents_Success() {
-    when(dbService.findAll("events", Event.class)).thenReturn(List.of(event));
+    when(dbService.findAll(Database.EVENTS, Event.class)).thenReturn(List.of(event));
 
     List<EventResponseDTO> result = eventService.allEvents();
 
@@ -62,7 +63,7 @@ class EventServiceTest {
 
   @Test
   void allEvents_Empty_ReturnsEmptyList() {
-    when(dbService.findAll("events", Event.class)).thenReturn(List.of());
+    when(dbService.findAll(Database.EVENTS, Event.class)).thenReturn(List.of());
 
     List<EventResponseDTO> result = eventService.allEvents();
 
@@ -72,8 +73,8 @@ class EventServiceTest {
   @Test
   void allEvents_ExpiredSingleEvent_UpdatesStatus() {
     event.setDate(Instant.now().minusSeconds(3600).toString());
-    when(dbService.findAll("events", Event.class)).thenReturn(List.of(event));
-    when(dbService.update("events", "event-1", event)).thenReturn("2-def");
+    when(dbService.findAll(Database.EVENTS, Event.class)).thenReturn(List.of(event));
+    when(dbService.update(Database.EVENTS, "event-1", event)).thenReturn("2-def");
 
     List<EventResponseDTO> result = eventService.allEvents();
 
@@ -83,7 +84,7 @@ class EventServiceTest {
 
   @Test
   void checkEvent_Success() {
-    when(dbService.findById("events", "event-1", Event.class)).thenReturn(event);
+    when(dbService.findById(Database.EVENTS, "event-1", Event.class)).thenReturn(event);
 
     assertDoesNotThrow(() -> eventService.checkEvent("event-1"));
   }
@@ -100,7 +101,7 @@ class EventServiceTest {
 
   @Test
   void checkEvent_NotFound_ThrowsNotFound() {
-    when(dbService.findById("events", "non-existent", Event.class)).thenReturn(null);
+    when(dbService.findById(Database.EVENTS, "non-existent", Event.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> eventService.checkEvent("non-existent"));
   }
@@ -120,7 +121,7 @@ class EventServiceTest {
             null);
 
     assertDoesNotThrow(() -> eventService.addEvent(request));
-    verify(dbService).insert(eq("events"), any(Event.class));
+    verify(dbService).insert(eq(Database.EVENTS), any(Event.class));
     verify(sseService).sendRefresh("EVENTS");
   }
 
@@ -225,18 +226,18 @@ class EventServiceTest {
     eventService.addEvent(request);
 
     ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
-    verify(dbService).insert(eq("events"), captor.capture());
+    verify(dbService).insert(eq(Database.EVENTS), captor.capture());
     assertEquals("date", captor.getValue().getRecurrence().getMonthlyKind());
     assertEquals("15", captor.getValue().getRecurrence().getDayOfMonth());
   }
 
   @Test
   void deleteEvent_Success() {
-    when(dbService.findById("events", "event-1", Event.class)).thenReturn(event);
+    when(dbService.findById(Database.EVENTS, "event-1", Event.class)).thenReturn(event);
 
     eventService.deleteEvent("event-1");
 
-    verify(dbService).delete("events", "event-1", "1-abc");
+    verify(dbService).delete(Database.EVENTS, "event-1", "1-abc");
     verify(sseService).sendRefresh("EVENTS");
   }
 
@@ -247,15 +248,15 @@ class EventServiceTest {
 
   @Test
   void deleteEvent_NotFound_ThrowsNotFound() {
-    when(dbService.findById("events", "non-existent", Event.class)).thenReturn(null);
+    when(dbService.findById(Database.EVENTS, "non-existent", Event.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> eventService.deleteEvent("non-existent"));
   }
 
   @Test
   void updateEventStatus_Success() {
-    when(dbService.findById("events", "event-1", Event.class)).thenReturn(event);
-    when(dbService.update("events", "event-1", event)).thenReturn("2-def");
+    when(dbService.findById(Database.EVENTS, "event-1", Event.class)).thenReturn(event);
+    when(dbService.update(Database.EVENTS, "event-1", event)).thenReturn("2-def");
 
     String result = eventService.updateEventStatus("event-1", "1-abc");
 
@@ -271,7 +272,7 @@ class EventServiceTest {
 
   @Test
   void updateEventStatus_NotFound_ThrowsNotFound() {
-    when(dbService.findById("events", "non-existent", Event.class)).thenReturn(null);
+    when(dbService.findById(Database.EVENTS, "non-existent", Event.class)).thenReturn(null);
 
     assertThrows(
         NotFoundException.class, () -> eventService.updateEventStatus("non-existent", "1-abc"));
@@ -292,8 +293,8 @@ class EventServiceTest {
             "single",
             null,
             "1-abc");
-    when(dbService.findById("events", "event-1", Event.class)).thenReturn(event);
-    when(dbService.update("events", "event-1", event)).thenReturn("2-def");
+    when(dbService.findById(Database.EVENTS, "event-1", Event.class)).thenReturn(event);
+    when(dbService.update(Database.EVENTS, "event-1", event)).thenReturn("2-def");
 
     String result = eventService.updateEvent(request);
 
@@ -316,7 +317,7 @@ class EventServiceTest {
             "single",
             null,
             "1-abc");
-    when(dbService.findById("events", "non-existent", Event.class)).thenReturn(null);
+    when(dbService.findById(Database.EVENTS, "non-existent", Event.class)).thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> eventService.updateEvent(request));
   }

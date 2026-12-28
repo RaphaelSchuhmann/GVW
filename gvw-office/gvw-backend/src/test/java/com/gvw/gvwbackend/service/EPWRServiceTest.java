@@ -9,6 +9,7 @@ import com.gvw.gvwbackend.exception.NotFoundException;
 import com.gvw.gvwbackend.model.EPWRToken;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
+import com.gvw.gvwbackend.model.helper.Database;
 import com.gvw.gvwbackend.util.HashUtil;
 import java.time.Instant;
 import java.util.List;
@@ -49,7 +50,7 @@ class EPWRServiceTest {
   @Test
   void getNewEmergencyToken_NewToken_Success() {
     when(dbService.findByQuery(
-            "emergency_token", Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
+            Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
         .thenReturn(List.of());
     when(hashUtil.createHash(anyString())).thenReturn("new-hashed-token");
 
@@ -57,31 +58,31 @@ class EPWRServiceTest {
 
     assertNotNull(result);
     assertFalse(result.isEmpty());
-    verify(dbService).insert(eq("emergency_token"), any(EPWRToken.class));
+    verify(dbService).insert(eq(Database.EMERGENCY_TOKEN), any(EPWRToken.class));
   }
 
   @Test
   void getNewEmergencyToken_ReplaceExisting_Success() {
     when(dbService.findByQuery(
-            "emergency_token", Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
+            Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
         .thenReturn(List.of(epwrToken));
     when(hashUtil.createHash(anyString())).thenReturn("new-hashed-token");
 
     String result = epwrService.getNewEmergencyToken();
 
     assertNotNull(result);
-    verify(dbService).insert(eq("emergency_token"), any(EPWRToken.class));
+    verify(dbService).insert(eq(Database.EMERGENCY_TOKEN), any(EPWRToken.class));
   }
 
   @Test
   void getNewEmergencyToken_InsertFailure_ThrowsRuntimeException() {
     when(dbService.findByQuery(
-            "emergency_token", Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
+            Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
         .thenReturn(List.of());
     when(hashUtil.createHash(anyString())).thenReturn("new-hashed-token");
     doThrow(new RuntimeException("DB error"))
         .when(dbService)
-        .insert(eq("emergency_token"), any(EPWRToken.class));
+        .insert(eq(Database.EMERGENCY_TOKEN), any(EPWRToken.class));
 
     assertThrows(RuntimeException.class, () -> epwrService.getNewEmergencyToken());
   }
@@ -89,26 +90,27 @@ class EPWRServiceTest {
   @Test
   void useEmergencyToken_Success() {
     when(dbService.findByQuery(
-            "emergency_token", Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
+            Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
         .thenReturn(List.of(epwrToken));
     when(hashUtil.compare("valid-token", "hashed-token")).thenReturn(true);
     when(hashUtil.createHash(anyString())).thenReturn("rotated-hash");
 
-    when(dbService.findByQuery("users", Map.of("selector", Map.of("role", Role.ADMIN)), User.class))
+    when(dbService.findByQuery(
+            Database.USERS, Map.of("selector", Map.of("role", Role.ADMIN)), User.class))
         .thenReturn(List.of());
 
     String result = epwrService.useEmergencyToken("valid-token");
 
     assertNotNull(result);
     ArgumentCaptor<EPWRToken> captor = ArgumentCaptor.forClass(EPWRToken.class);
-    verify(dbService).insert(eq("emergency_token"), captor.capture());
+    verify(dbService).insert(eq(Database.EMERGENCY_TOKEN), captor.capture());
     assertEquals("rotated-hash", captor.getValue().getHashedToken());
   }
 
   @Test
   void useEmergencyToken_TokenNotFound_ThrowsNotFound() {
     when(dbService.findByQuery(
-            "emergency_token", Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
+            Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
         .thenReturn(List.of());
 
     assertThrows(NotFoundException.class, () -> epwrService.useEmergencyToken("invalid-token"));
@@ -118,7 +120,7 @@ class EPWRServiceTest {
   void useEmergencyToken_TokenExpired_ThrowsInvalidCredentials() {
     epwrToken.setExpiresAt(Instant.now().minusSeconds(3600));
     when(dbService.findByQuery(
-            "emergency_token", Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
+            Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
         .thenReturn(List.of(epwrToken));
 
     assertThrows(
@@ -128,7 +130,7 @@ class EPWRServiceTest {
   @Test
   void useEmergencyToken_InvalidHash_ThrowsInvalidCredentials() {
     when(dbService.findByQuery(
-            "emergency_token", Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
+            Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
         .thenReturn(List.of(epwrToken));
     when(hashUtil.compare("invalid-token", "hashed-token")).thenReturn(false);
 
@@ -145,10 +147,11 @@ class EPWRServiceTest {
     admin.setChangePassword(false);
 
     when(dbService.findByQuery(
-            "emergency_token", Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
+            Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
         .thenReturn(List.of(epwrToken));
     when(hashUtil.compare("valid-token", "hashed-token")).thenReturn(true);
-    when(dbService.findByQuery("users", Map.of("selector", Map.of("role", Role.ADMIN)), User.class))
+    when(dbService.findByQuery(
+            Database.USERS, Map.of("selector", Map.of("role", Role.ADMIN)), User.class))
         .thenReturn(List.of(admin));
     when(passwordEncoder.encode(anyString())).thenReturn("encoded-password");
 

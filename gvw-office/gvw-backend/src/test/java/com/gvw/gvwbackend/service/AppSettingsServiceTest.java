@@ -9,6 +9,7 @@ import com.gvw.gvwbackend.exception.ConflictException;
 import com.gvw.gvwbackend.exception.NotFoundException;
 import com.gvw.gvwbackend.model.AppSettings;
 import com.gvw.gvwbackend.model.HelpCenterCategory;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.util.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,8 +42,9 @@ class AppSettingsServiceTest {
   @Test
   void updateMaxMembers_Success() {
     UpdateMaxMembersRequestDTO request = new UpdateMaxMembersRequestDTO(20, "1-abc");
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
-    when(dbService.update("app_settings", "general", appSettings)).thenReturn("2-def");
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
+    when(dbService.update(Database.APP_SETTINGS, "general", appSettings)).thenReturn("2-def");
 
     String result = appSettingsService.updateMaxMembers(request);
 
@@ -55,8 +57,9 @@ class AppSettingsServiceTest {
   void addCategory_Success() {
     AddCategoryRequestDTO request = new AddCategoryRequestDTO("test-type", "Test Category");
 
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
-    when(dbService.update("app_settings", "general", appSettings)).thenReturn("2-def");
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
+    when(dbService.update(Database.APP_SETTINGS, "general", appSettings)).thenReturn("2-def");
 
     String result = appSettingsService.addCategory(request);
 
@@ -77,7 +80,8 @@ class AppSettingsServiceTest {
   void addCategory_DuplicateType_ThrowsConflict() {
     appSettings.getScoreCategories().put("test-type", "Test Category");
     AddCategoryRequestDTO request = new AddCategoryRequestDTO("test-type", "New Category");
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
 
     assertThrows(ConflictException.class, () -> appSettingsService.addCategory(request));
   }
@@ -87,8 +91,9 @@ class AppSettingsServiceTest {
     appSettings.getScoreCategories().put("test-type", "Test Category");
     appSettings.getScoreCategories().put("Test Category", "test-type");
     RemoveCategoryRequestDTO request = new RemoveCategoryRequestDTO("test-type");
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
-    when(dbService.update("app_settings", "general", appSettings)).thenReturn("2-def");
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
+    when(dbService.update(Database.APP_SETTINGS, "general", appSettings)).thenReturn("2-def");
 
     String result = appSettingsService.removeCategory(request);
 
@@ -108,8 +113,9 @@ class AppSettingsServiceTest {
   void addHelpCenterCategoryToSettings_Success() {
     AddHelpCenterCategoryRequestDTO dto =
         new AddHelpCenterCategoryRequestDTO("Test Category", "icon", "description");
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
-    when(dbService.update("app_settings", "general", appSettings)).thenReturn("2-def");
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
+    when(dbService.update(Database.APP_SETTINGS, "general", appSettings)).thenReturn("2-def");
 
     String result = appSettingsService.addHelpCenterCategoryToSettings(dto);
 
@@ -134,7 +140,8 @@ class AppSettingsServiceTest {
     appSettings.setHelpCenterCategories(List.of(existingCategory));
     AddHelpCenterCategoryRequestDTO dto =
         new AddHelpCenterCategoryRequestDTO("Test Category", "icon", "description");
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
 
     assertThrows(
         ConflictException.class, () -> appSettingsService.addHelpCenterCategoryToSettings(dto));
@@ -154,8 +161,9 @@ class AppSettingsServiceTest {
 
     appSettings.setHelpCenterCategories(new ArrayList<>(List.of(category)));
 
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
-    when(dbService.update("app_settings", "general", appSettings)).thenReturn("2-def");
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
+    when(dbService.update(Database.APP_SETTINGS, "general", appSettings)).thenReturn("2-def");
 
     String result = appSettingsService.removeHelpCenterCategoryFromSettings("cat-1");
 
@@ -174,7 +182,8 @@ class AppSettingsServiceTest {
 
   @Test
   void removeHelpCenterCategoryFromSettings_NotFound_ThrowsNotFound() {
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
 
     assertThrows(
         NotFoundException.class,
@@ -195,8 +204,9 @@ class AppSettingsServiceTest {
     appSettings.setHelpCenterCategories(List.of(category));
     SetFeaturedHelpCenterCategoriesRequestDTO request =
         new SetFeaturedHelpCenterCategoriesRequestDTO(Map.of("cat-1", true));
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
-    when(dbService.update("app_settings", "general", appSettings)).thenReturn("2-def");
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
+    when(dbService.update(Database.APP_SETTINGS, "general", appSettings)).thenReturn("2-def");
 
     String result = appSettingsService.updateFeaturedHelpCenterCategories(request);
 
@@ -218,8 +228,9 @@ class AppSettingsServiceTest {
             .isFeatured(false)
             .build();
     appSettings.setHelpCenterCategories(List.of(category));
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
-    when(dbService.update("app_settings", "general", appSettings)).thenReturn("2-def");
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
+    when(dbService.update(Database.APP_SETTINGS, "general", appSettings)).thenReturn("2-def");
 
     String result = appSettingsService.updateHelpCenterCategoryArticleCount("cat-1", 10);
 
@@ -244,7 +255,8 @@ class AppSettingsServiceTest {
 
   @Test
   void updateHelpCenterCategoryArticleCount_CategoryNotFound_ThrowsNotFound() {
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
 
     assertThrows(
         NotFoundException.class,
@@ -253,13 +265,14 @@ class AppSettingsServiceTest {
 
   @Test
   void updateApplicationVersion_Success() {
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
-    when(dbService.update("app_settings", "general", appSettings)).thenReturn("2-def");
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
+    when(dbService.update(Database.APP_SETTINGS, "general", appSettings)).thenReturn("2-def");
 
     appSettingsService.updateApplicationVersion("1.2.3");
 
     assertEquals("1.2.3", appSettings.getAppVersion());
-    verify(dbService).update("app_settings", "general", appSettings);
+    verify(dbService).update(Database.APP_SETTINGS, "general", appSettings);
     verify(sseService).sendRefresh("SETTINGS");
   }
 
@@ -273,8 +286,9 @@ class AppSettingsServiceTest {
 
   @Test
   void updateApplicationVersion_DbFailure_DoesNotThrow() {
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(appSettings);
-    when(dbService.update("app_settings", "general", appSettings))
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class))
+        .thenReturn(appSettings);
+    when(dbService.update(Database.APP_SETTINGS, "general", appSettings))
         .thenThrow(new RuntimeException("db down"));
 
     assertDoesNotThrow(() -> appSettingsService.updateApplicationVersion("1.2.3"));
@@ -284,7 +298,7 @@ class AppSettingsServiceTest {
 
   @Test
   void updateApplicationVersion_SettingsMissing_DoesNotThrow() {
-    when(dbService.findById("app_settings", "general", AppSettings.class)).thenReturn(null);
+    when(dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class)).thenReturn(null);
 
     assertDoesNotThrow(() -> appSettingsService.updateApplicationVersion("1.2.3"));
 

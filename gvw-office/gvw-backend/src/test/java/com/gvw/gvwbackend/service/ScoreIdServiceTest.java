@@ -8,6 +8,7 @@ import com.gvw.gvwbackend.exception.BadRequestException;
 import com.gvw.gvwbackend.exception.ErrorAction;
 import com.gvw.gvwbackend.model.Score;
 import com.gvw.gvwbackend.model.ScoreIdCounter;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -24,9 +25,6 @@ import org.springframework.web.client.HttpClientErrorException;
 
 @ExtendWith(MockitoExtension.class)
 class ScoreIdServiceTest {
-
-  private static final String COUNTERS_DB = "score_id_counters";
-  private static final String LIBRARY_DB = "library";
 
   @Mock private DbService dbService;
 
@@ -48,8 +46,10 @@ class ScoreIdServiceTest {
     ScoreIdCounter counter =
         ScoreIdCounter.builder().id("T").letter("T").count(4).rev("1-abc").build();
 
-    when(dbService.findById(COUNTERS_DB, "T", ScoreIdCounter.class)).thenReturn(counter);
-    when(dbService.update(eq(COUNTERS_DB), eq("T"), any(ScoreIdCounter.class))).thenReturn("2-def");
+    when(dbService.findById(Database.SCORE_ID_COUNTERS, "T", ScoreIdCounter.class))
+        .thenReturn(counter);
+    when(dbService.update(eq(Database.SCORE_ID_COUNTERS), eq("T"), any(ScoreIdCounter.class)))
+        .thenReturn("2-def");
 
     CompletableFuture<String> future =
         scoreIdService.enqueueScoreIdRequest("Twinkle Twinkle", ErrorAction.CREATE);
@@ -57,13 +57,17 @@ class ScoreIdServiceTest {
     assertEquals("T005", future.get(5, TimeUnit.SECONDS));
     assertEquals(5, counter.getCount());
     verify(dbService)
-        .update(eq(COUNTERS_DB), eq("T"), argThat((ScoreIdCounter c) -> c.getCount() == 5));
-    verify(dbService, never()).insert(eq(COUNTERS_DB), any());
+        .update(
+            eq(Database.SCORE_ID_COUNTERS),
+            eq("T"),
+            argThat((ScoreIdCounter c) -> c.getCount() == 5));
+    verify(dbService, never()).insert(eq(Database.SCORE_ID_COUNTERS), any());
   }
 
   @Test
   void enqueueScoreIdRequest_CounterNotFound_CreatesNewCounter() throws Exception {
-    when(dbService.findById(COUNTERS_DB, "N", ScoreIdCounter.class)).thenThrow(notFound());
+    when(dbService.findById(Database.SCORE_ID_COUNTERS, "N", ScoreIdCounter.class))
+        .thenThrow(notFound());
 
     CompletableFuture<String> future =
         scoreIdService.enqueueScoreIdRequest("New Score", ErrorAction.CREATE);
@@ -71,7 +75,7 @@ class ScoreIdServiceTest {
     assertEquals("N001", future.get(5, TimeUnit.SECONDS));
 
     ArgumentCaptor<ScoreIdCounter> captor = ArgumentCaptor.forClass(ScoreIdCounter.class);
-    verify(dbService).insert(eq(COUNTERS_DB), captor.capture());
+    verify(dbService).insert(eq(Database.SCORE_ID_COUNTERS), captor.capture());
     ScoreIdCounter inserted = captor.getValue();
     assertEquals("N", inserted.getId());
     assertEquals("N", inserted.getLetter());
@@ -80,18 +84,19 @@ class ScoreIdServiceTest {
 
   @Test
   void enqueueScoreIdRequest_CounterNull_CreatesNewCounter() throws Exception {
-    when(dbService.findById(COUNTERS_DB, "N", ScoreIdCounter.class)).thenReturn(null);
+    when(dbService.findById(Database.SCORE_ID_COUNTERS, "N", ScoreIdCounter.class))
+        .thenReturn(null);
 
     CompletableFuture<String> future =
         scoreIdService.enqueueScoreIdRequest("New Score", ErrorAction.CREATE);
 
     assertEquals("N001", future.get(5, TimeUnit.SECONDS));
-    verify(dbService).insert(eq(COUNTERS_DB), any(ScoreIdCounter.class));
+    verify(dbService).insert(eq(Database.SCORE_ID_COUNTERS), any(ScoreIdCounter.class));
   }
 
   @Test
   void enqueueScoreIdRequest_DbFailure_CompletesFutureExceptionally() {
-    when(dbService.findById(COUNTERS_DB, "T", ScoreIdCounter.class))
+    when(dbService.findById(Database.SCORE_ID_COUNTERS, "T", ScoreIdCounter.class))
         .thenThrow(new RuntimeException("db down"));
 
     CompletableFuture<String> future =
@@ -116,7 +121,7 @@ class ScoreIdServiceTest {
 
   @Test
   void enqueueScoreIdRequest_Umlauts_MapToBaseLetters() throws Exception {
-    when(dbService.findById(eq(COUNTERS_DB), anyString(), eq(ScoreIdCounter.class)))
+    when(dbService.findById(eq(Database.SCORE_ID_COUNTERS), anyString(), eq(ScoreIdCounter.class)))
         .thenThrow(notFound());
 
     CompletableFuture<String> umlaut =
@@ -133,29 +138,29 @@ class ScoreIdServiceTest {
 
   @Test
   void transferAllScoreIds_EmptyLibrary_DoesNothing() {
-    when(dbService.findAll(LIBRARY_DB, Score.class)).thenReturn(List.of());
+    when(dbService.findAll(Database.LIBRARY, Score.class)).thenReturn(List.of());
 
     scoreIdService.transferAllScoreIds();
 
-    verify(dbService, never()).findAll(eq(COUNTERS_DB), any());
-    verify(dbService, never()).insert(anyString(), any());
+    verify(dbService, never()).findAll(eq(Database.SCORE_ID_COUNTERS), any());
+    verify(dbService, never()).insert(any(), any());
   }
 
   @Test
   void transferAllScoreIds_CountersAlreadyExist_DoesNothing() {
-    when(dbService.findAll(LIBRARY_DB, Score.class))
+    when(dbService.findAll(Database.LIBRARY, Score.class))
         .thenReturn(List.of(Score.builder().scoreId("A001").build()));
-    when(dbService.findAll(COUNTERS_DB, ScoreIdCounter.class))
+    when(dbService.findAll(Database.SCORE_ID_COUNTERS, ScoreIdCounter.class))
         .thenReturn(List.of(ScoreIdCounter.builder().id("A").count(1).build()));
 
     scoreIdService.transferAllScoreIds();
 
-    verify(dbService, never()).insert(anyString(), any());
+    verify(dbService, never()).insert(any(), any());
   }
 
   @Test
   void transferAllScoreIds_CreatesCountersWithHighestCounts() {
-    when(dbService.findAll(LIBRARY_DB, Score.class))
+    when(dbService.findAll(Database.LIBRARY, Score.class))
         .thenReturn(
             List.of(
                 Score.builder().scoreId("A001").build(),
@@ -164,12 +169,12 @@ class ScoreIdServiceTest {
                 Score.builder().scoreId("B002").build(),
                 Score.builder().scoreId("not-a-score-id").build(),
                 Score.builder().scoreId(null).build()));
-    when(dbService.findAll(COUNTERS_DB, ScoreIdCounter.class)).thenReturn(List.of());
+    when(dbService.findAll(Database.SCORE_ID_COUNTERS, ScoreIdCounter.class)).thenReturn(List.of());
 
     scoreIdService.transferAllScoreIds();
 
     ArgumentCaptor<ScoreIdCounter> captor = ArgumentCaptor.forClass(ScoreIdCounter.class);
-    verify(dbService, times(2)).insert(eq(COUNTERS_DB), captor.capture());
+    verify(dbService, times(2)).insert(eq(Database.SCORE_ID_COUNTERS), captor.capture());
 
     List<ScoreIdCounter> inserted = captor.getAllValues();
     assertEquals(2, inserted.size());
@@ -185,24 +190,24 @@ class ScoreIdServiceTest {
 
   @Test
   void transferAllScoreIds_NoValidScoreIds_DoesNothing() {
-    when(dbService.findAll(LIBRARY_DB, Score.class))
+    when(dbService.findAll(Database.LIBRARY, Score.class))
         .thenReturn(
             List.of(
                 Score.builder().scoreId("invalid").build(), Score.builder().scoreId(null).build()));
-    when(dbService.findAll(COUNTERS_DB, ScoreIdCounter.class)).thenReturn(List.of());
+    when(dbService.findAll(Database.SCORE_ID_COUNTERS, ScoreIdCounter.class)).thenReturn(List.of());
 
     scoreIdService.transferAllScoreIds();
 
-    verify(dbService, never()).insert(anyString(), any());
+    verify(dbService, never()).insert(any(), any());
   }
 
   @Test
   void transferAllScoreIds_InsertFailure_ThrowsIllegalStateException() {
-    when(dbService.findAll(LIBRARY_DB, Score.class))
+    when(dbService.findAll(Database.LIBRARY, Score.class))
         .thenReturn(
             List.of(
                 Score.builder().scoreId("A001").build(), Score.builder().scoreId("B001").build()));
-    when(dbService.findAll(COUNTERS_DB, ScoreIdCounter.class)).thenReturn(List.of());
+    when(dbService.findAll(Database.SCORE_ID_COUNTERS, ScoreIdCounter.class)).thenReturn(List.of());
     doAnswer(
             invocation -> {
               ScoreIdCounter counter = invocation.getArgument(1);
@@ -212,13 +217,13 @@ class ScoreIdServiceTest {
               return null;
             })
         .when(dbService)
-        .insert(eq(COUNTERS_DB), any(ScoreIdCounter.class));
+        .insert(eq(Database.SCORE_ID_COUNTERS), any(ScoreIdCounter.class));
 
     IllegalStateException ex =
         assertThrows(IllegalStateException.class, () -> scoreIdService.transferAllScoreIds());
 
     assertTrue(ex.getMessage().contains("1"));
-    verify(dbService, times(2)).insert(eq(COUNTERS_DB), any(ScoreIdCounter.class));
+    verify(dbService, times(2)).insert(eq(Database.SCORE_ID_COUNTERS), any(ScoreIdCounter.class));
   }
 
   private static HttpClientErrorException.NotFound notFound() {

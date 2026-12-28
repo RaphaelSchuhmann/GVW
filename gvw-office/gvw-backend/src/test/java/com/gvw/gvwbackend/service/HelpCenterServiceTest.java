@@ -17,6 +17,7 @@ import com.gvw.gvwbackend.model.HelpCenterArticle;
 import com.gvw.gvwbackend.model.HelpCenterCategory;
 import com.gvw.gvwbackend.model.TextEditorBlock;
 import com.gvw.gvwbackend.model.TextEditorBlockType;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -74,7 +75,7 @@ class HelpCenterServiceTest {
   @Test
   void removeHelpCenterCategory_Success() {
     when(dbService.findByQuery(
-            "help_center",
+            Database.HELP_CENTER,
             Map.of("selector", Map.of("category", "cat-1")),
             HelpCenterArticle.class))
         .thenReturn(List.of());
@@ -93,7 +94,7 @@ class HelpCenterServiceTest {
   @Test
   void removeHelpCenterCategory_HasArticles_ThrowsConflict() {
     when(dbService.findByQuery(
-            "help_center",
+            Database.HELP_CENTER,
             Map.of("selector", Map.of("category", "cat-1")),
             HelpCenterArticle.class))
         .thenReturn(List.of(article));
@@ -113,7 +114,7 @@ class HelpCenterServiceTest {
     String result = helpCenterService.createArticle(dto);
 
     assertEquals("2-def", result);
-    verify(dbService).insert(eq("help_center"), any(HelpCenterArticle.class));
+    verify(dbService).insert(eq(Database.HELP_CENTER), any(HelpCenterArticle.class));
     verify(sseService).sendRefresh("HELP_CENTER");
   }
 
@@ -131,7 +132,7 @@ class HelpCenterServiceTest {
   @Test
   void getArticles_Success() {
     when(dbService.findByQuery(
-            "help_center",
+            Database.HELP_CENTER,
             Map.of("selector", Map.of("category", "cat-1")),
             HelpCenterArticle.class))
         .thenReturn(List.of(article));
@@ -149,7 +150,7 @@ class HelpCenterServiceTest {
 
   @Test
   void getArticle_Success() {
-    when(dbService.findById("help_center", "article-1", HelpCenterArticle.class))
+    when(dbService.findById(Database.HELP_CENTER, "article-1", HelpCenterArticle.class))
         .thenReturn(article);
     when(editorService.getReadingTime(any())).thenReturn(5);
 
@@ -166,7 +167,7 @@ class HelpCenterServiceTest {
 
   @Test
   void getArticle_NotFound_ThrowsNotFound() {
-    when(dbService.findById("help_center", "non-existent", HelpCenterArticle.class))
+    when(dbService.findById(Database.HELP_CENTER, "non-existent", HelpCenterArticle.class))
         .thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> helpCenterService.getArticle("non-existent"));
@@ -176,9 +177,9 @@ class HelpCenterServiceTest {
   void updateArticle_Success() {
     UpdateArticleRequestDTO request =
         new UpdateArticleRequestDTO("article-1", "1-abc", "Updated Title", List.of());
-    when(dbService.findById("help_center", "article-1", HelpCenterArticle.class))
+    when(dbService.findById(Database.HELP_CENTER, "article-1", HelpCenterArticle.class))
         .thenReturn(article);
-    when(dbService.update("help_center", "article-1", article)).thenReturn("2-def");
+    when(dbService.update(Database.HELP_CENTER, "article-1", article)).thenReturn("2-def");
 
     String result = helpCenterService.updateArticle(request, null);
 
@@ -190,7 +191,7 @@ class HelpCenterServiceTest {
   void updateArticle_NotFound_ThrowsNotFound() {
     UpdateArticleRequestDTO request =
         new UpdateArticleRequestDTO("non-existent", "1-abc", "Title", List.of());
-    when(dbService.findById("help_center", "non-existent", HelpCenterArticle.class))
+    when(dbService.findById(Database.HELP_CENTER, "non-existent", HelpCenterArticle.class))
         .thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> helpCenterService.updateArticle(request, null));
@@ -202,7 +203,7 @@ class HelpCenterServiceTest {
     block.setType(TextEditorBlockType.IMAGE);
     block.setData("file-1.png");
     article.setContents(List.of(block));
-    when(dbService.findById("help_center", "article-1", HelpCenterArticle.class))
+    when(dbService.findById(Database.HELP_CENTER, "article-1", HelpCenterArticle.class))
         .thenReturn(article);
     when(editorService.extractFileIds(any())).thenReturn(java.util.Set.of("file-1.png"));
 
@@ -215,7 +216,7 @@ class HelpCenterServiceTest {
     block.setType(TextEditorBlockType.IMAGE);
     block.setData("file-1.png");
     article.setContents(List.of(block));
-    when(dbService.findById("help_center", "article-1", HelpCenterArticle.class))
+    when(dbService.findById(Database.HELP_CENTER, "article-1", HelpCenterArticle.class))
         .thenReturn(article);
     when(editorService.extractFileIds(any())).thenReturn(java.util.Set.of("file-1.png"));
 
@@ -226,14 +227,14 @@ class HelpCenterServiceTest {
 
   @Test
   void deleteArticle_Success() {
-    when(dbService.findById("help_center", "article-1", HelpCenterArticle.class))
+    when(dbService.findById(Database.HELP_CENTER, "article-1", HelpCenterArticle.class))
         .thenReturn(article);
     when(appSettingsService.appSettings(ErrorAction.DELETE, ErrorResource.HELP_CENTER_ARTICLE))
         .thenReturn(appSettings);
 
     helpCenterService.deleteArticle("article-1");
 
-    verify(dbService).delete("help_center", "article-1", "1-abc");
+    verify(dbService).delete(Database.HELP_CENTER, "article-1", "1-abc");
     verify(editorService).purgeAllBlockAssets(any());
     verify(sseService).sendRefresh("HELP_CENTER");
   }
@@ -245,7 +246,7 @@ class HelpCenterServiceTest {
 
   @Test
   void deleteArticle_NotFound_ThrowsNotFound() {
-    when(dbService.findById("help_center", "non-existent", HelpCenterArticle.class))
+    when(dbService.findById(Database.HELP_CENTER, "non-existent", HelpCenterArticle.class))
         .thenReturn(null);
 
     assertThrows(NotFoundException.class, () -> helpCenterService.deleteArticle("non-existent"));
@@ -253,7 +254,8 @@ class HelpCenterServiceTest {
 
   @Test
   void searchArticles_Success() {
-    when(dbService.findAll("help_center", HelpCenterArticle.class)).thenReturn(List.of(article));
+    when(dbService.findAll(Database.HELP_CENTER, HelpCenterArticle.class))
+        .thenReturn(List.of(article));
     when(editorService.deepSearch(anyList(), anyString())).thenReturn(List.of());
 
     var result = helpCenterService.searchArticles("test");
@@ -264,7 +266,8 @@ class HelpCenterServiceTest {
 
   @Test
   void searchArticles_NullTerm_ReturnsAll() {
-    when(dbService.findAll("help_center", HelpCenterArticle.class)).thenReturn(List.of(article));
+    when(dbService.findAll(Database.HELP_CENTER, HelpCenterArticle.class))
+        .thenReturn(List.of(article));
 
     var result = helpCenterService.searchArticles(null);
 

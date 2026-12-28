@@ -10,6 +10,7 @@ import com.gvw.gvwbackend.exception.ErrorAction;
 import com.gvw.gvwbackend.exception.ErrorDomain;
 import com.gvw.gvwbackend.exception.NotFoundException;
 import com.gvw.gvwbackend.model.*;
+import com.gvw.gvwbackend.model.helper.Database;
 import com.gvw.gvwbackend.model.helper.TextDocumentSearchResult;
 import com.gvw.gvwbackend.util.FileUtils;
 import java.time.Instant;
@@ -63,7 +64,7 @@ public class ReportService {
    * @return list of available reports
    */
   public List<ReportResponseDTO> getReports() {
-    List<Report> reports = dbService.findAll("reports", Report.class);
+    List<Report> reports = dbService.findAll(Database.REPORTS, Report.class);
 
     if (reports.isEmpty()) {
       return List.of();
@@ -116,7 +117,7 @@ public class ReportService {
     startBlock.setData("");
     report.setContents(List.of(startBlock));
 
-    dbService.insert("reports", report);
+    dbService.insert(Database.REPORTS, report);
 
     sseService.sendRefresh("REPORTS");
   }
@@ -199,7 +200,7 @@ public class ReportService {
   public void deleteReport(String id) {
     Report report = findReportById(id, ErrorAction.DELETE);
 
-    dbService.delete("reports", report.getId(), report.getRev());
+    dbService.delete(Database.REPORTS, report.getId(), report.getRev());
 
     log.debug("Purging report editor assets");
     editorService.purgeAllBlockAssets(report.getContents());
@@ -236,7 +237,7 @@ public class ReportService {
       return List.of();
     }
 
-    List<Report> reports = dbService.findAll("reports", Report.class);
+    List<Report> reports = dbService.findAll(Database.REPORTS, Report.class);
 
     if (reports.isEmpty()) {
       return List.of();
@@ -307,7 +308,7 @@ public class ReportService {
       report.setContents(request.content());
       report.setRev(request.rev());
 
-      String rev = dbService.update("reports", report.getId(), report);
+      String rev = dbService.update(Database.REPORTS, report.getId(), report);
 
       log.debug("Synchronizing report editor assets");
       editorService.synchronizeBlockAssets(oldContents, request.content(), ErrorAction.UPDATE);
@@ -350,7 +351,7 @@ public class ReportService {
     report.setDescription(description);
     report.setRev(request.rev());
 
-    String rev = dbService.update("reports", report.getId(), report);
+    String rev = dbService.update(Database.REPORTS, report.getId(), report);
 
     sseService.sendRefresh("REPORTS");
 
@@ -431,7 +432,7 @@ public class ReportService {
       report.setAttachments(finalAttachmentList);
       report.setRev(request.rev());
 
-      String rev = dbService.update("reports", report.getId(), report);
+      String rev = dbService.update(Database.REPORTS, report.getId(), report);
 
       for (File deadFile : filesToPurgeFromDisk) {
         try {
@@ -489,7 +490,7 @@ public class ReportService {
       throw new BadRequestException(String.valueOf(ErrorDomain.REPORT.createCode(action, 400)));
     }
 
-    Report report = dbService.findById("reports", id, Report.class);
+    Report report = dbService.findById(Database.REPORTS, id, Report.class);
     if (report == null) {
       throw new NotFoundException(String.valueOf(ErrorDomain.REPORT.createCode(action, 404)));
     }

@@ -9,6 +9,7 @@ import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.model.AppSettings;
 import com.gvw.gvwbackend.model.File;
 import com.gvw.gvwbackend.model.Score;
+import com.gvw.gvwbackend.model.helper.Database;
 import com.gvw.gvwbackend.model.helper.LibraryData;
 import com.gvw.gvwbackend.model.helper.LibrarySection;
 import com.gvw.gvwbackend.model.helper.LibrarySubSection;
@@ -91,7 +92,7 @@ public class LibraryService {
    * @return response object containing all available scores
    */
   public List<ScoreResponseDTO> getAllScores() {
-    List<Score> scores = dbService.findAll("library", Score.class);
+    List<Score> scores = dbService.findAll(Database.LIBRARY, Score.class);
 
     if (scores.isEmpty()) {
       return List.of();
@@ -199,7 +200,7 @@ public class LibraryService {
               .isMixedChoir(request.isMixedChoir())
               .build();
 
-      dbService.insert("library", score);
+      dbService.insert(Database.LIBRARY, score);
 
       sseService.sendRefresh("SCORES");
     } catch (Exception e) {
@@ -241,7 +242,7 @@ public class LibraryService {
 
     try {
       Map<String, Object> query = Map.of("selector", Map.of("scoreId", scoreId));
-      List<Score> result = dbService.findByQuery("library", query, Score.class);
+      List<Score> result = dbService.findByQuery(Database.LIBRARY, query, Score.class);
       return result != null && !result.isEmpty();
     } catch (Exception ex) {
       log.warn("Failed to verify commit status of score {}", scoreId, ex);
@@ -267,7 +268,7 @@ public class LibraryService {
       }
     }
 
-    dbService.delete("library", score.getId(), score.getRev());
+    dbService.delete(Database.LIBRARY, score.getId(), score.getRev());
 
     sseService.sendRefresh("SCORES");
   }
@@ -327,7 +328,7 @@ public class LibraryService {
       score.setIsMixedChoir(request.isMixedChoir());
       score.setVoiceCount(request.voiceCount());
 
-      String rev = dbService.update("library", score.getId(), score);
+      String rev = dbService.update(Database.LIBRARY, score.getId(), score);
 
       for (File oldFile : filesToPhysicallyDelete) {
         try {
@@ -367,7 +368,7 @@ public class LibraryService {
    * @return PDF response containing the library export
    */
   public ResponseEntity<StreamingResponseBody> exportLibraryAsPDF() {
-    List<Score> scores = dbService.findAll("library", Score.class);
+    List<Score> scores = dbService.findAll(Database.LIBRARY, Score.class);
 
     Context context = new Context(Locale.GERMAN);
     context.setVariable("data", generateLibraryDataForPDF(scores));
@@ -440,7 +441,7 @@ public class LibraryService {
       throw new BadRequestException(String.valueOf(ErrorDomain.LIBRARY.createCode(action, 400)));
     }
 
-    Score score = dbService.findById("library", id, Score.class);
+    Score score = dbService.findById(Database.LIBRARY, id, Score.class);
     if (score == null) {
       throw new NotFoundException(String.valueOf(ErrorDomain.LIBRARY.createCode(action, 404)));
     }
@@ -459,7 +460,7 @@ public class LibraryService {
   private boolean existsInLibrary(String title, String artist, boolean isMixedChoir) {
     Map<String, Object> query =
         Map.of("selector", Map.of("title", title, "artist", artist, "isMixedChoir", isMixedChoir));
-    List<Score> result = dbService.findByQuery("library", query, Score.class);
+    List<Score> result = dbService.findByQuery(Database.LIBRARY, query, Score.class);
 
     return result != null && !result.isEmpty();
   }

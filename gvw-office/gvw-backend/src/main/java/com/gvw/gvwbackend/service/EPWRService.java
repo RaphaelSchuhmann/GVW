@@ -6,6 +6,7 @@ import com.gvw.gvwbackend.exception.NotFoundException;
 import com.gvw.gvwbackend.model.EPWRToken;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
+import com.gvw.gvwbackend.model.helper.Database;
 import com.gvw.gvwbackend.util.HashUtil;
 import com.gvw.gvwbackend.util.TokenUtils;
 import java.time.Duration;
@@ -67,7 +68,7 @@ public class EPWRService {
 
     List<EPWRToken> tokenList =
         dbService.findByQuery(
-            "emergency_token", Map.of("selector", Map.of(), "limit", 1), EPWRToken.class);
+            Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class);
 
     if (tokenList.isEmpty()) {
       EPWRToken epwrToken = new EPWRToken();
@@ -76,7 +77,7 @@ public class EPWRService {
       epwrToken.setExpiresAt(Instant.now().plus(Duration.ofDays(30)));
 
       try {
-        dbService.insert("emergency_token", epwrToken);
+        dbService.insert(Database.EMERGENCY_TOKEN, epwrToken);
       } catch (Exception e) {
         log.error("EPWR [new]: unable to insert emergency token into database");
         throw new RuntimeException("Failed to insert emergency token");
@@ -90,7 +91,7 @@ public class EPWRService {
       // DbService.insert() replaces the existing CouchDB document when an ID is present.
       // This is intentionally used instead of a separate update operation.
       try {
-        dbService.insert("emergency_token", savedToken);
+        dbService.insert(Database.EMERGENCY_TOKEN, savedToken);
       } catch (Exception e) {
         log.error("EPWR [new]: unable to replace emergency token in database", e);
         throw new RuntimeException("Failed to update emergency token", e);
@@ -127,7 +128,8 @@ public class EPWRService {
     }
 
     List<User> admins =
-        dbService.findByQuery("users", Map.of("selector", Map.of("role", Role.ADMIN)), User.class);
+        dbService.findByQuery(
+            Database.USERS, Map.of("selector", Map.of("role", Role.ADMIN)), User.class);
 
     if (admins.isEmpty()) {
       log.error("No admins found during emergency access!");
@@ -156,7 +158,7 @@ public class EPWRService {
   private EPWRToken fetchAndValidateEmergencyToken(String token) {
     List<EPWRToken> tokens =
         dbService.findByQuery(
-            "emergency_token", Map.of("selector", Map.of(), "limit", 1), EPWRToken.class);
+            Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class);
 
     if (tokens.isEmpty()) throw new NotFoundException("TokenNotFound");
 
@@ -189,7 +191,7 @@ public class EPWRService {
       admin.setChangePassword(true);
 
       try {
-        dbService.insert("users", admin);
+        dbService.insert(Database.USERS, admin);
       } catch (Exception e) {
         log.error("Failed to update admin password");
         throw new RuntimeException("Failed to update admin password");
@@ -220,7 +222,7 @@ public class EPWRService {
     savedToken.setExpiresAt(Instant.now().plus(Duration.ofDays(30)));
 
     try {
-      dbService.insert("emergency_token", savedToken);
+      dbService.insert(Database.EMERGENCY_TOKEN, savedToken);
       return true;
     } catch (ConflictException e) {
       log.warn("Emergency token replacement conflicted", e);

@@ -5,6 +5,7 @@ import com.gvw.gvwbackend.exception.ErrorAction;
 import com.gvw.gvwbackend.exception.ErrorDomain;
 import com.gvw.gvwbackend.model.Score;
 import com.gvw.gvwbackend.model.ScoreIdCounter;
+import com.gvw.gvwbackend.model.helper.Database;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.util.*;
@@ -135,7 +136,7 @@ public class ScoreIdService {
 
     ScoreIdCounter counter;
     try {
-      counter = dbService.findById("score_id_counters", scoreIdChar, ScoreIdCounter.class);
+      counter = dbService.findById(Database.SCORE_ID_COUNTERS, scoreIdChar, ScoreIdCounter.class);
     } catch (HttpClientErrorException.NotFound ex) {
       log.debug("No counter found for char {}. Creating a new counter.", scoreIdChar);
       return createNewScoreIdCounter(scoreIdChar, action);
@@ -148,7 +149,7 @@ public class ScoreIdService {
     Integer newCount = counter.getCount() + 1;
     counter.setCount(newCount);
 
-    dbService.update("score_id_counters", counter.getId(), counter);
+    dbService.update(Database.SCORE_ID_COUNTERS, counter.getId(), counter);
 
     log.debug("Generated new score id for name {}", name);
     return scoreIdChar + "%03d".formatted(newCount);
@@ -166,14 +167,14 @@ public class ScoreIdService {
    */
   public void transferAllScoreIds() {
     log.debug("Starting transfer of all score ids");
-    List<Score> scores = dbService.findAll("library", Score.class);
+    List<Score> scores = dbService.findAll(Database.LIBRARY, Score.class);
 
     if (scores == null || scores.isEmpty()) {
       return;
     }
 
     List<ScoreIdCounter> existingCounters =
-        dbService.findAll("score_id_counters", ScoreIdCounter.class);
+        dbService.findAll(Database.SCORE_ID_COUNTERS, ScoreIdCounter.class);
 
     if (existingCounters != null && !existingCounters.isEmpty()) {
       log.debug("Transferring score ids: no action required, database is already populated");
@@ -256,7 +257,7 @@ public class ScoreIdService {
     ScoreIdCounter counter =
         ScoreIdCounter.builder().id(character).letter(character).count(count).build();
 
-    dbService.insert("score_id_counters", counter);
+    dbService.insert(Database.SCORE_ID_COUNTERS, counter);
   }
 
   /**

@@ -14,6 +14,7 @@ import com.gvw.gvwbackend.mapper.UserMapper;
 import com.gvw.gvwbackend.model.Member;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -68,7 +69,9 @@ class UserServiceTest {
   @Test
   void getUser_Success() {
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("userId", "auth-user-1"), "limit", 1), User.class))
+            Database.USERS,
+            Map.of("selector", Map.of("userId", "auth-user-1"), "limit", 1),
+            User.class))
         .thenReturn(List.of(user));
 
     UserResponseDTO result = userService.getUser("auth-user-1");
@@ -95,10 +98,10 @@ class UserServiceTest {
 
   @Test
   void getUsers_Success() {
-    when(dbService.findAll("users", User.class)).thenReturn(List.of(user));
+    when(dbService.findAll(Database.USERS, User.class)).thenReturn(List.of(user));
 
     when(dbService.findByQuery(
-            "members",
+            Database.MEMBERS,
             Map.of("selector", Map.of("_id", Map.of("$in", Set.of("member-1")))),
             Member.class))
         .thenReturn(List.of(member));
@@ -113,10 +116,10 @@ class UserServiceTest {
   void getUsers_OrphanedUser_MarksAsOrphaned() {
     user.setMemberId("non-existent-member");
 
-    when(dbService.findAll("users", User.class)).thenReturn(List.of(user));
+    when(dbService.findAll(Database.USERS, User.class)).thenReturn(List.of(user));
 
     when(dbService.findByQuery(
-            "members",
+            Database.MEMBERS,
             Map.of("selector", Map.of("_id", Map.of("$in", Set.of("non-existent-member")))),
             Member.class))
         .thenReturn(List.of());
@@ -132,12 +135,12 @@ class UserServiceTest {
     AddUserRequestDTO request =
         new AddUserRequestDTO("Jane Doe", "jane@example.com", "987654321", "456 Avenue", "MEMBER");
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("email", "jane@example.com")), User.class))
+            Database.USERS, Map.of("selector", Map.of("email", "jane@example.com")), User.class))
         .thenReturn(List.of());
 
     userService.addOrphanedUser(request);
 
-    verify(dbService).insert(eq("users"), any(User.class));
+    verify(dbService).insert(eq(Database.USERS), any(User.class));
     verify(mailService).sendMail(anyString(), anyString(), anyString(), anyMap());
     verify(sseService).sendRefresh("USER");
   }
@@ -147,7 +150,7 @@ class UserServiceTest {
     AddUserRequestDTO request =
         new AddUserRequestDTO("Jane Doe", "test@example.com", "987654321", "456 Avenue", "MEMBER");
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("email", "test@example.com")), User.class))
+            Database.USERS, Map.of("selector", Map.of("email", "test@example.com")), User.class))
         .thenReturn(List.of(user));
 
     assertThrows(ConflictException.class, () -> userService.addOrphanedUser(request));
@@ -170,12 +173,12 @@ class UserServiceTest {
             false,
             "");
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("email", "jane@example.com")), User.class))
+            Database.USERS, Map.of("selector", Map.of("email", "jane@example.com")), User.class))
         .thenReturn(List.of());
 
     userService.addLinkedUser(memberRequest, "member-1");
 
-    verify(dbService).insert(eq("users"), any(User.class));
+    verify(dbService).insert(eq(Database.USERS), any(User.class));
     verify(mailService).sendMail(anyString(), anyString(), anyString(), anyMap());
     verify(sseService).sendRefresh("USER");
   }
@@ -203,9 +206,9 @@ class UserServiceTest {
 
   @Test
   void resetPasswordUsingId_Success() {
-    when(dbService.findById("users", "user-1", User.class)).thenReturn(user);
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
     when(passwordEncoder.encode(anyString())).thenReturn("new-encoded-password");
-    when(dbService.update("users", "user-1", user)).thenReturn("2-def");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
 
     String result = userService.resetPasswordUsingId("user-1");
 
@@ -227,10 +230,12 @@ class UserServiceTest {
   @Test
   void resetPasswordUsingMemberId_Success() {
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("memberId", "member-1"), "limit", 1), User.class))
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
+            User.class))
         .thenReturn(List.of(user));
     when(passwordEncoder.encode(anyString())).thenReturn("new-encoded-password");
-    when(dbService.update("users", "user-1", user)).thenReturn("2-def");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
 
     String result = userService.resetPasswordUsingMemberId("member-1");
 
@@ -254,14 +259,14 @@ class UserServiceTest {
             "987654321",
             "456 Avenue",
             "MEMBER");
-    when(dbService.findById("users", "user-1", User.class)).thenReturn(user);
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
     when(dbService.findByQuery(
-            "members", Map.of("selector", Map.of("_id", "member-1")), Member.class))
+            Database.MEMBERS, Map.of("selector", Map.of("_id", "member-1")), Member.class))
         .thenReturn(List.of());
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("email", "new@example.com")), User.class))
+            Database.USERS, Map.of("selector", Map.of("email", "new@example.com")), User.class))
         .thenReturn(List.of(user));
-    when(dbService.update("users", "user-1", user)).thenReturn("2-def");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
 
     String result = userService.updateUser(request);
 
@@ -280,9 +285,9 @@ class UserServiceTest {
             "987654321",
             "456 Avenue",
             "MEMBER");
-    when(dbService.findById("users", "user-1", User.class)).thenReturn(user);
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
     when(dbService.findByQuery(
-            "members", Map.of("selector", Map.of("_id", "member-1")), Member.class))
+            Database.MEMBERS, Map.of("selector", Map.of("_id", "member-1")), Member.class))
         .thenReturn(List.of(member));
 
     assertThrows(BadRequestException.class, () -> userService.updateUser(request));
@@ -290,14 +295,14 @@ class UserServiceTest {
 
   @Test
   void deleteUser_Success() {
-    when(dbService.findById("users", "user-1", User.class)).thenReturn(user);
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
     when(dbService.findByQuery(
-            "members", Map.of("selector", Map.of("_id", "member-1")), Member.class))
+            Database.MEMBERS, Map.of("selector", Map.of("_id", "member-1")), Member.class))
         .thenReturn(List.of());
 
     userService.deleteUser("user-1");
 
-    verify(dbService).delete("users", "user-1", user.getRev());
+    verify(dbService).delete(Database.USERS, "user-1", user.getRev());
     verify(sseService).sendRefresh("USER");
   }
 
@@ -308,9 +313,9 @@ class UserServiceTest {
 
   @Test
   void deleteUser_NotOrphaned_ThrowsBadRequest() {
-    when(dbService.findById("users", "user-1", User.class)).thenReturn(user);
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
     when(dbService.findByQuery(
-            "members", Map.of("selector", Map.of("_id", "member-1")), Member.class))
+            Database.MEMBERS, Map.of("selector", Map.of("_id", "member-1")), Member.class))
         .thenReturn(List.of(member));
 
     assertThrows(BadRequestException.class, () -> userService.deleteUser("user-1"));
@@ -319,7 +324,9 @@ class UserServiceTest {
   @Test
   void resolveUserIdToEmail_Success() {
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("userId", "auth-user-1"), "limit", 1), User.class))
+            Database.USERS,
+            Map.of("selector", Map.of("userId", "auth-user-1"), "limit", 1),
+            User.class))
         .thenReturn(List.of(user));
 
     String result = userService.resolveUserIdToEmail("auth-user-1");
@@ -337,7 +344,9 @@ class UserServiceTest {
   @Test
   void resolveUserIdToEmail_NotFound_ReturnsEmptyString() {
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("userId", "non-existent"), "limit", 1), User.class))
+            Database.USERS,
+            Map.of("selector", Map.of("userId", "non-existent"), "limit", 1),
+            User.class))
         .thenReturn(List.of());
 
     String result = userService.resolveUserIdToEmail("non-existent");
@@ -348,7 +357,9 @@ class UserServiceTest {
   @Test
   void getUserByUserId_Success() {
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("userId", "auth-user-1"), "limit", 1), User.class))
+            Database.USERS,
+            Map.of("selector", Map.of("userId", "auth-user-1"), "limit", 1),
+            User.class))
         .thenReturn(List.of(user));
 
     User result = userService.getUserByUserId("auth-user-1", ErrorAction.READ_ONE);
@@ -359,7 +370,9 @@ class UserServiceTest {
   @Test
   void getUserByUserId_NotFound_ThrowsNotFound() {
     when(dbService.findByQuery(
-            "users", Map.of("selector", Map.of("userId", "non-existent"), "limit", 1), User.class))
+            Database.USERS,
+            Map.of("selector", Map.of("userId", "non-existent"), "limit", 1),
+            User.class))
         .thenReturn(List.of());
 
     assertThrows(

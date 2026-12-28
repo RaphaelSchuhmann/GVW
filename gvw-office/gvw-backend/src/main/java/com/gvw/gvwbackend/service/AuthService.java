@@ -6,6 +6,7 @@ import com.gvw.gvwbackend.dto.response.AutoLoginResponseDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
 import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.model.User;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -81,7 +82,7 @@ public class AuthService {
             Map.of("email", requestDTO.email().toLowerCase(Locale.ROOT), "userActive", true),
             "limit",
             1);
-    List<User> users = dbService.findByQuery("users", query, User.class);
+    List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
 
     if (users.isEmpty())
       throw new InvalidCredentialsException(
@@ -102,7 +103,7 @@ public class AuthService {
       int failedAttempts = Optional.ofNullable(user.getFailedLoginAttempts()).orElse(0);
       if (failedAttempts >= 4) {
         user.setLockUntil(Instant.now().plus(Duration.ofMinutes(15)));
-        dbService.update("users", user.getId(), user);
+        dbService.update(Database.USERS, user.getId(), user);
 
         log.warn("User got locked out");
 
@@ -111,7 +112,7 @@ public class AuthService {
             user.getLockUntil().toEpochMilli());
       } else {
         user.setFailedLoginAttempts(failedAttempts + 1);
-        dbService.update("users", user.getId(), user);
+        dbService.update(Database.USERS, user.getId(), user);
 
         throw new InvalidCredentialsException(
             String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 401)));
@@ -119,7 +120,7 @@ public class AuthService {
     } else {
       user.setFailedLoginAttempts(0);
       user.setLockUntil(null);
-      rev = dbService.update("users", user.getId(), user);
+      rev = dbService.update(Database.USERS, user.getId(), user);
     }
 
     String token =
@@ -147,7 +148,7 @@ public class AuthService {
     Map<String, Object> query =
         Map.of(
             "selector", Map.of("email", requestDTO.email().toLowerCase(Locale.ROOT)), "limit", 1);
-    List<User> users = dbService.findByQuery("users", query, User.class);
+    List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
 
     if (users.isEmpty())
       throw new InvalidCredentialsException(
@@ -172,7 +173,7 @@ public class AuthService {
     user.setChangePassword(false);
     user.setFirstLogin(false);
 
-    return dbService.update("users", user.getId(), user);
+    return dbService.update(Database.USERS, user.getId(), user);
   }
 
   /**
@@ -192,7 +193,7 @@ public class AuthService {
 
     Map<String, Object> query =
         Map.of("selector", Map.of("userId", id, "userActive", true), "limit", 1);
-    List<User> users = dbService.findByQuery("users", query, User.class);
+    List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
     if (users == null || users.isEmpty()) {
       throw new InvalidCredentialsException(
           String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 401)));

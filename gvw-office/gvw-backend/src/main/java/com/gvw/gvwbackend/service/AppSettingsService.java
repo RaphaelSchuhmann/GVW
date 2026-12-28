@@ -5,6 +5,7 @@ import com.gvw.gvwbackend.dto.response.AppSettingsResponseDTO;
 import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.model.AppSettings;
 import com.gvw.gvwbackend.model.HelpCenterCategory;
+import com.gvw.gvwbackend.model.helper.Database;
 import java.util.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -83,7 +84,7 @@ public class AppSettingsService {
       AppSettings settings = appSettings(ErrorAction.UPDATE, ErrorResource.NONE);
 
       settings.setAppVersion(version);
-      dbService.update("app_settings", settings.getId(), settings);
+      dbService.update(Database.APP_SETTINGS, settings.getId(), settings);
 
       sseService.sendRefresh("SETTINGS");
     } catch (Exception e) {
@@ -105,7 +106,7 @@ public class AppSettingsService {
     settings.setMaxMembers(requestDTO.maxMembers());
     settings.setRev(requestDTO.rev());
 
-    String rev = dbService.update("app_settings", settings.getId(), settings);
+    String rev = dbService.update(Database.APP_SETTINGS, settings.getId(), settings);
 
     sseService.sendRefresh("SETTINGS");
     return rev;
@@ -154,7 +155,7 @@ public class AppSettingsService {
 
     settings.setScoreCategories(categories);
 
-    String rev = dbService.update("app_settings", settings.getId(), settings);
+    String rev = dbService.update(Database.APP_SETTINGS, settings.getId(), settings);
 
     sseService.sendRefresh("SETTINGS");
 
@@ -185,7 +186,7 @@ public class AppSettingsService {
     if (displayName != null) categories.remove(displayName);
 
     settings.setScoreCategories(categories);
-    String rev = dbService.update("app_settings", settings.getId(), settings);
+    String rev = dbService.update(Database.APP_SETTINGS, settings.getId(), settings);
 
     sseService.sendRefresh("SETTINGS");
 
@@ -228,7 +229,7 @@ public class AppSettingsService {
 
     settings.setHelpCenterCategories(categories);
 
-    String rev = dbService.update("app_settings", settings.getId(), settings);
+    String rev = dbService.update(Database.APP_SETTINGS, settings.getId(), settings);
 
     sseService.sendRefresh("HELP_CENTER");
     sseService.sendRefresh("SETTINGS");
@@ -269,7 +270,7 @@ public class AppSettingsService {
     categories.removeIf(obj -> obj.getId().equals(id));
     settings.setHelpCenterCategories(categories);
 
-    String rev = dbService.update("app_settings", settings.getId(), settings);
+    String rev = dbService.update(Database.APP_SETTINGS, settings.getId(), settings);
 
     sseService.sendRefresh("HELP_CENTER");
     sseService.sendRefresh("SETTINGS");
@@ -301,7 +302,7 @@ public class AppSettingsService {
     }
     settings.setHelpCenterCategories(categories);
 
-    String rev = dbService.update("app_settings", settings.getId(), settings);
+    String rev = dbService.update(Database.APP_SETTINGS, settings.getId(), settings);
 
     sseService.sendRefresh("HELP_CENTER");
     sseService.sendRefresh("SETTINGS");
@@ -350,7 +351,7 @@ public class AppSettingsService {
 
     category.setArticleCount(newCount);
 
-    String rev = dbService.update("app_settings", settings.getId(), settings);
+    String rev = dbService.update(Database.APP_SETTINGS, settings.getId(), settings);
 
     sseService.sendRefresh("SETTINGS");
 
@@ -368,7 +369,7 @@ public class AppSettingsService {
    * @return application settings document
    */
   public AppSettings appSettings(ErrorAction action, ErrorResource resource) {
-    AppSettings settings = dbService.findById("app_settings", "general", AppSettings.class);
+    AppSettings settings = dbService.findById(Database.APP_SETTINGS, "general", AppSettings.class);
 
     if (settings == null) {
       log.error("App settings not found");

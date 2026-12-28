@@ -13,6 +13,7 @@ import com.gvw.gvwbackend.model.Deployment;
 import com.gvw.gvwbackend.model.DeploymentStatus;
 import com.gvw.gvwbackend.model.Migration;
 import com.gvw.gvwbackend.model.deploymentSystem.HealthStatus;
+import com.gvw.gvwbackend.model.helper.Database;
 import com.gvw.gvwbackend.model.helper.GVWHttpResponse;
 import com.gvw.gvwbackend.state.MaintenanceState;
 import com.gvw.gvwbackend.util.*;
@@ -123,7 +124,8 @@ public class DeploymentService {
    */
   public List<String> getTodayDeployments() {
     Map<String, Object> query = Map.of("selector", Map.of("status", "SCHEDULED"));
-    List<Deployment> deployments = dbService.findByQuery("deployments", query, Deployment.class);
+    List<Deployment> deployments =
+        dbService.findByQuery(Database.DEPLOYMENTS, query, Deployment.class);
 
     if (deployments == null || deployments.isEmpty()) {
       return List.of();
@@ -156,7 +158,7 @@ public class DeploymentService {
    * @return A list of all deployment response DTOs, or an empty list if none exist.
    */
   public List<DeploymentResponseDTO> getAllDeployments() {
-    List<Deployment> deployments = dbService.findAll("deployments", Deployment.class);
+    List<Deployment> deployments = dbService.findAll(Database.DEPLOYMENTS, Deployment.class);
 
     if (deployments == null || deployments.isEmpty()) {
       return List.of();
@@ -285,7 +287,7 @@ public class DeploymentService {
    *     with another.
    */
   public void addDeployment(AddDeploymentRequestDTO request) {
-    List<Deployment> deployments = dbService.findAll("deployments", Deployment.class);
+    List<Deployment> deployments = dbService.findAll(Database.DEPLOYMENTS, Deployment.class);
 
     if (deploymentValidator.isTodayAndAlreadyStarted(request.date(), request.startTime())) {
       throw new BadRequestException(
@@ -315,7 +317,7 @@ public class DeploymentService {
             .hash(hashUtil.generateShortHash())
             .build();
 
-    dbService.insert("deployments", deployment);
+    dbService.insert(Database.DEPLOYMENTS, deployment);
     sseService.sendRefresh("DEPLOYMENTS");
   }
 
@@ -367,7 +369,7 @@ public class DeploymentService {
     migrations.add(newMigration);
     deployment.setMigrations(migrations);
 
-    dbService.update("deployments", deployment.getId(), deployment);
+    dbService.update(Database.DEPLOYMENTS, deployment.getId(), deployment);
 
     sseService.sendRefresh("DEPLOYMENTS");
   }
@@ -383,7 +385,7 @@ public class DeploymentService {
   public void updateDeploymentInformation(UpdateDeploymentInformationRequestDTO request) {
     Deployment deployment = findDeploymentById(request.id());
 
-    List<Deployment> allDeployments = dbService.findAll("deployments", Deployment.class);
+    List<Deployment> allDeployments = dbService.findAll(Database.DEPLOYMENTS, Deployment.class);
     List<Deployment> filteredDeployments =
         allDeployments.stream()
             .filter(dep -> !Objects.equals(dep.getId(), deployment.getId()))
@@ -437,7 +439,7 @@ public class DeploymentService {
       deployment.setCommit(request.commit());
     }
 
-    dbService.update("deployments", deployment.getId(), deployment);
+    dbService.update(Database.DEPLOYMENTS, deployment.getId(), deployment);
 
     // Only trigger builds after the database update finished successfully to avoid races
     if (shouldStartBuild) {
@@ -463,7 +465,7 @@ public class DeploymentService {
   public void removeDeployment(String id) {
     Deployment deployment = findDeploymentById(id);
 
-    dbService.delete("deployments", deployment.getId(), deployment.getRev());
+    dbService.delete(Database.DEPLOYMENTS, deployment.getId(), deployment.getRev());
     sseService.sendRefresh("DEPLOYMENTS");
   }
 
@@ -493,7 +495,7 @@ public class DeploymentService {
     mutableMigrations.removeIf(m -> m.getId().equals(migrationId));
     deployment.setMigrations(mutableMigrations);
 
-    dbService.update("deployments", deployment.getId(), deployment);
+    dbService.update(Database.DEPLOYMENTS, deployment.getId(), deployment);
 
     sseService.sendRefresh("DEPLOYMENTS");
   }
@@ -568,7 +570,7 @@ public class DeploymentService {
 
     // Update deployment status to running
     deployment.setStatus(DeploymentStatus.RUNNING);
-    dbService.update("deployments", deployment.getId(), deployment);
+    dbService.update(Database.DEPLOYMENTS, deployment.getId(), deployment);
     sseService.sendRefresh("DEPLOYMENTS");
 
     // Send kill signal for shutdown
@@ -595,7 +597,7 @@ public class DeploymentService {
 
       Deployment current = findDeploymentById(deploymentId);
       current.setStatus(DeploymentStatus.CANCELLED);
-      dbService.update("deployments", current.getId(), current);
+      dbService.update(Database.DEPLOYMENTS, current.getId(), current);
 
       throw new BadGatewayException(
           String.valueOf(ErrorDomain.DEPLOYMENT.createCode(ErrorAction.UTILITY, 502)));
@@ -661,7 +663,7 @@ public class DeploymentService {
 
     deployment.addUpdate(ErrorCodeMapper.getMessages(request.reason()));
 
-    dbService.update("deployments", deployment.getId(), deployment);
+    dbService.update(Database.DEPLOYMENTS, deployment.getId(), deployment);
     sseService.sendRefresh("DEPLOYMENTS");
   }
 
@@ -715,7 +717,7 @@ public class DeploymentService {
           String.valueOf(ErrorDomain.DEPLOYMENT.createCode(ErrorAction.READ_ONE, 400)));
     }
 
-    Deployment deployment = dbService.findById("deployments", id, Deployment.class);
+    Deployment deployment = dbService.findById(Database.DEPLOYMENTS, id, Deployment.class);
     if (deployment == null) {
       throw new NotFoundException(
           String.valueOf(ErrorDomain.DEPLOYMENT.createCode(ErrorAction.READ_ONE, 404)));

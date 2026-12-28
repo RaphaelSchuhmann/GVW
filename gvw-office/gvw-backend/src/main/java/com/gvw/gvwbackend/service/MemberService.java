@@ -10,6 +10,7 @@ import com.gvw.gvwbackend.model.Member;
 import com.gvw.gvwbackend.model.MemberStatus;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
+import com.gvw.gvwbackend.model.helper.Database;
 import com.gvw.gvwbackend.model.helper.MemberDateType;
 import com.gvw.gvwbackend.util.PDFGenerator;
 import java.nio.charset.StandardCharsets;
@@ -106,7 +107,7 @@ public class MemberService {
    * @return list of all members
    */
   public List<MemberResponseDTO> getMembers() {
-    List<Member> members = dbService.findAll("members", Member.class);
+    List<Member> members = dbService.findAll(Database.MEMBERS, Member.class);
 
     if (members.isEmpty()) {
       return List.of();
@@ -146,7 +147,7 @@ public class MemberService {
           String.valueOf(ErrorDomain.MEMBER.createCode(ErrorAction.CHECK, 400)));
     }
 
-    Member member = dbService.findById("members", id, Member.class);
+    Member member = dbService.findById(Database.MEMBERS, id, Member.class);
     if (member == null) {
       throw new NotFoundException(
           String.valueOf(ErrorDomain.MEMBER.createCode(ErrorAction.CHECK, 404)));
@@ -184,10 +185,10 @@ public class MemberService {
     Member savedMember = null;
 
     try {
-      dbService.insert("members", member);
+      dbService.insert(Database.MEMBERS, member);
 
       Map<String, Object> query = Map.of("selector", Map.of("email", email), "limit", 1);
-      List<Member> members = dbService.findByQuery("members", query, Member.class);
+      List<Member> members = dbService.findByQuery(Database.MEMBERS, query, Member.class);
 
       if (members.isEmpty()) {
         throw new NotFoundException(
@@ -206,12 +207,13 @@ public class MemberService {
       // Rollback
       try {
         Map<String, Object> rollbackQuery = Map.of("selector", Map.of("email", email), "limit", 1);
-        List<Member> toDeleteList = dbService.findByQuery("members", rollbackQuery, Member.class);
+        List<Member> toDeleteList =
+            dbService.findByQuery(Database.MEMBERS, rollbackQuery, Member.class);
 
         if (!toDeleteList.isEmpty()) {
           Member orphan = toDeleteList.getFirst();
 
-          dbService.delete("members", orphan.getId(), orphan.getRev());
+          dbService.delete(Database.MEMBERS, orphan.getId(), orphan.getRev());
           log.debug("Rollback: Successfully deleted orphan member {}", orphan.getId());
         }
 
@@ -219,11 +221,11 @@ public class MemberService {
         if (savedMember != null) {
           Map<String, Object> userQuery =
               Map.of("selector", Map.of("memberId", savedMember.getId()), "limit", 1);
-          List<User> orphanUsers = dbService.findByQuery("users", userQuery, User.class);
+          List<User> orphanUsers = dbService.findByQuery(Database.USERS, userQuery, User.class);
 
           if (!orphanUsers.isEmpty()) {
             User orphanUser = orphanUsers.getFirst();
-            dbService.delete("users", orphanUser.getId(), orphanUser.getRev());
+            dbService.delete(Database.USERS, orphanUser.getId(), orphanUser.getRev());
             log.debug("Rollback: Successfully deleted orphan user {}", orphanUser.getId());
           }
         }
@@ -258,10 +260,10 @@ public class MemberService {
     Member member = getMemberById(id, ErrorAction.DELETE);
     User user = getUserByMemberId(id, ErrorAction.DELETE);
 
-    dbService.delete("members", member.getId(), member.getRev());
+    dbService.delete(Database.MEMBERS, member.getId(), member.getRev());
 
     try {
-      dbService.delete("users", user.getId(), user.getRev());
+      dbService.delete(Database.USERS, user.getId(), user.getRev());
     } catch (Exception e) {
       log.warn("User with doc id {} could not be deleted and is now orphaned!", user.getId());
       throw e;
@@ -310,12 +312,12 @@ public class MemberService {
       member.setStatus(MemberStatus.INACTIVE);
     }
 
-    String memberRev = dbService.update("members", member.getId(), member);
+    String memberRev = dbService.update(Database.MEMBERS, member.getId(), member);
 
     String userRev;
 
     try {
-      userRev = dbService.update("users", user.getId(), user);
+      userRev = dbService.update(Database.USERS, user.getId(), user);
     } catch (RuntimeException ex) {
       log.error("Linked user update failed, attempting to roll back member update", ex);
       rollbackMemberUpdate(originalMember, memberRev);
@@ -365,11 +367,11 @@ public class MemberService {
       user.setUserActive(false);
     }
 
-    String memberRev = dbService.update("members", member.getId(), member);
+    String memberRev = dbService.update(Database.MEMBERS, member.getId(), member);
 
     String userRev;
     try {
-      userRev = dbService.update("users", user.getId(), user);
+      userRev = dbService.update(Database.USERS, user.getId(), user);
     } catch (RuntimeException ex) {
       log.error("Linked user update failed, attempting to roll back member update", ex);
       rollbackMemberUpdate(originalMember, memberRev);
@@ -404,7 +406,7 @@ public class MemberService {
     }
 
     Map<String, Object> memberQuery = getMemberQuery(year);
-    List<Member> members = dbService.findAllByQuery("members", memberQuery, Member.class);
+    List<Member> members = dbService.findAllByQuery(Database.MEMBERS, memberQuery, Member.class);
 
     List<MemberDateResponseDTO> dtos = new ArrayList<>();
 
@@ -576,7 +578,7 @@ public class MemberService {
    */
   private boolean emailExists(String email) {
     Map<String, Object> query = Map.of("selector", Map.of("email", email), "limit", 1);
-    List<User> users = dbService.findByQuery("users", query, User.class);
+    List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
 
     return !users.isEmpty();
   }
@@ -614,7 +616,7 @@ public class MemberService {
    * @throws NotFoundException if no member exists with the given identifier
    */
   private Member getMemberById(String id, ErrorAction action) {
-    Member member = dbService.findById("members", id, Member.class);
+    Member member = dbService.findById(Database.MEMBERS, id, Member.class);
 
     if (member == null)
       throw new NotFoundException(String.valueOf(ErrorDomain.MEMBER.createCode(action, 404)));
@@ -632,7 +634,7 @@ public class MemberService {
    */
   private User getUserByMemberId(String memberId, ErrorAction action) {
     Map<String, Object> query = Map.of("selector", Map.of("memberId", memberId), "limit", 1);
-    List<User> users = dbService.findByQuery("users", query, User.class);
+    List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
 
     if (users == null || users.isEmpty())
       throw new NotFoundException(String.valueOf(ErrorDomain.MEMBER.createCode(action, 404)));
@@ -652,7 +654,7 @@ public class MemberService {
   private void rollbackMemberUpdate(Member originalMember, String memberRev) {
     try {
       originalMember.setRev(memberRev);
-      dbService.update("members", originalMember.getId(), originalMember);
+      dbService.update(Database.MEMBERS, originalMember.getId(), originalMember);
       log.debug("Member update rolled back successfully");
     } catch (RuntimeException rollbackEx) {
       log.error("Failed to roll back member update", rollbackEx);

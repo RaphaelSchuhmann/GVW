@@ -5,6 +5,8 @@ import static net.logstash.logback.argument.StructuredArguments.kv;
 import com.gvw.gvwbackend.exception.ConflictException;
 import com.gvw.gvwbackend.exception.DatabaseConnectionException;
 import com.gvw.gvwbackend.exception.DatabaseMappingException;
+import com.gvw.gvwbackend.model.helper.Database;
+import jakarta.annotation.PostConstruct;
 import java.net.ConnectException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -53,6 +55,7 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class DbService {
   private final ObjectMapper objectMapper;
+  private final ShutdownService shutdownService;
 
   private final RestTemplate restTemplate;
   private final String baseUrl;
@@ -60,12 +63,37 @@ public class DbService {
   public DbService(
       @Value("${couchdb.url}") String baseUrl,
       @Qualifier("dbRestTemplate") RestTemplate restTemplate,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      ShutdownService shutdownService) {
     this.restTemplate = restTemplate;
     this.baseUrl = baseUrl;
     this.objectMapper = objectMapper;
+    this.shutdownService = shutdownService;
 
     log.info("DB Service initialized");
+  }
+
+  /**
+   * Ensures that every CouchDB database defined by the {@link Database} enum exists.
+   *
+   * <p>Runs once during application startup. If any database cannot be verified or created, the
+   * application is shut down because the service cannot operate without its databases.
+   */
+  @PostConstruct
+  private void initialize() {
+    for (Database db : Database.values()) {
+      try {
+        ensureDatabaseExists(db);
+      } catch (Exception ex) {
+        log.error(
+            "An error occurred while ensuring that the database {} exist",
+            db.getDatabaseName(),
+            ex);
+        log.info("Shutting down after failed database initialization.");
+        shutdownService.forceShutdown(1);
+        break;
+      }
+    }
   }
 
   /**
@@ -77,18 +105,18 @@ public class DbService {
    * @param db target CouchDB database
    * @param doc document object to store
    */
-  public <T> void insert(String db, T doc) {
-    log.debug("Inserting new document in database {}", db);
+  public <T> void insert(Database db, T doc) {
+    log.debug("Inserting new document in database {}", db.getDatabaseName());
 
-    String url = String.format("%s/%s", baseUrl, db);
+    String url = String.format("%s/%s", baseUrl, db.getDatabaseName());
     Map<String, Object> resp =
-        safeExecute(() -> restTemplate.postForObject(url, doc, Map.class), db);
+        safeExecute(() -> restTemplate.postForObject(url, doc, Map.class), db.getDatabaseName());
 
     if (resp == null || !Boolean.TRUE.equals(resp.get("ok"))) {
       throw new RuntimeException("0000500");
     }
 
-    log.debug("Document inserted successfully into database {}", db);
+    log.debug("Document inserted successfully into database {}", db.getDatabaseName());
   }
 
   /**
@@ -102,9 +130,9 @@ public class DbService {
    * @param doc updated document contents
    * @return CouchDB response containing the new revision
    */
-  public <T> String update(String db, String id, T doc) {
-    log.debug("Updating document {} in database {}", id, db);
-    String url = String.format("%s/%s/%s", baseUrl, db, id);
+  public <T> String update(Database db, String id, T doc) {
+    log.debug("Updating document {} in database {}", id, db.getDatabaseName());
+    String url = String.format("%s/%s/%s", baseUrl, db.getDatabaseName(), id);
 
     HttpEntity<T> requestEntity = new HttpEntity<>(doc);
 
@@ -124,10 +152,10 @@ public class DbService {
                 throw new ConflictException("RevisionMismatch");
               }
             },
-            db);
+            db.getDatabaseName());
 
     if (resp != null && resp.get("rev") instanceof String rev) {
-      log.debug("Document {} updated successfully in database {}", id, db);
+      log.debug("Document {} updated successfully in database {}", id, db.getDatabaseName());
       return rev;
     }
 
@@ -147,18 +175,19 @@ public class DbService {
    * @param id document ID
    * @param rev current CouchDB document revision
    */
-  public void delete(String db, String id, String rev) {
-    log.debug("Deleting document {} from database {}", id, db);
-    String url = String.format("%s/%s/%s?rev=%s", baseUrl, db, id, rev);
+  public void delete(Database db, String id, String rev) {
+    log.debug("Deleting document {} from database {}", id, db.getDatabaseName());
+    String url = String.format("%s/%s/%s?rev=%s", baseUrl, db.getDatabaseName(), id, rev);
     Map<String, Object> resp =
         safeExecute(
-            () -> restTemplate.exchange(url, HttpMethod.DELETE, null, Map.class).getBody(), db);
+            () -> restTemplate.exchange(url, HttpMethod.DELETE, null, Map.class).getBody(),
+            db.getDatabaseName());
 
     if (resp == null || !Boolean.TRUE.equals(resp.get("ok"))) {
       throw new RuntimeException("0000500");
     }
 
-    log.debug("Document {} deleted successfully from database {}", id, db);
+    log.debug("Document {} deleted successfully from database {}", id, db.getDatabaseName());
   }
 
   /**
@@ -173,9 +202,10 @@ public class DbService {
    * @param db target CouchDB database
    * @return list of raw CouchDB documents
    */
-  public <T> List<T> findAll(String db, Class<T> clazz) {
-    String url = String.format("%s/%s/_all_docs?include_docs=true", baseUrl, db);
-    Map<String, Object> resp = safeExecute(() -> restTemplate.getForObject(url, Map.class), db);
+  public <T> List<T> findAll(Database db, Class<T> clazz) {
+    String url = String.format("%s/%s/_all_docs?include_docs=true", baseUrl, db.getDatabaseName());
+    Map<String, Object> resp =
+        safeExecute(() -> restTemplate.getForObject(url, Map.class), db.getDatabaseName());
 
     if (resp == null || !resp.containsKey("rows")) {
       return List.of();
@@ -205,9 +235,10 @@ public class DbService {
    * @param clazz target Java class
    * @return mapped document or null if it does not exist
    */
-  public <T> T findById(String db, String id, Class<T> clazz) {
-    String url = String.format("%s/%s/%s", baseUrl, db, id);
-    String json = safeExecute(() -> restTemplate.getForObject(url, String.class), db);
+  public <T> T findById(Database db, String id, Class<T> clazz) {
+    String url = String.format("%s/%s/%s", baseUrl, db.getDatabaseName(), id);
+    String json =
+        safeExecute(() -> restTemplate.getForObject(url, String.class), db.getDatabaseName());
     if (json == null || json.isEmpty()) return null;
 
     try {
@@ -233,9 +264,11 @@ public class DbService {
    * @param clazz target Java class for document mapping
    * @return list of mapped documents
    */
-  public <T> List<T> findByQuery(String db, Map<String, Object> query, Class<T> clazz) {
-    String url = String.format("%s/%s/_find", baseUrl, db);
-    String resp = safeExecute(() -> restTemplate.postForObject(url, query, String.class), db);
+  public <T> List<T> findByQuery(Database db, Map<String, Object> query, Class<T> clazz) {
+    String url = String.format("%s/%s/_find", baseUrl, db.getDatabaseName());
+    String resp =
+        safeExecute(
+            () -> restTemplate.postForObject(url, query, String.class), db.getDatabaseName());
 
     if (resp == null || resp.isEmpty()) return List.of();
 
@@ -266,7 +299,7 @@ public class DbService {
    * @param clazz target Java class for document mapping
    * @return list of all mapped documents matching the query
    */
-  public <T> List<T> findAllByQuery(String db, Map<String, Object> query, Class<T> clazz) {
+  public <T> List<T> findAllByQuery(Database db, Map<String, Object> query, Class<T> clazz) {
     long docCount = getDocumentCount(db);
 
     Map<String, Object> fullQuery = new HashMap<>(query);
@@ -275,14 +308,70 @@ public class DbService {
     return findByQuery(db, fullQuery, clazz);
   }
 
-  private long getDocumentCount(String db) {
-    String url = String.format("%s/%s", baseUrl, db);
-    Map<String, Object> resp = safeExecute(() -> restTemplate.getForObject(url, Map.class), db);
+  /**
+   * Retrieves the total number of documents in a CouchDB database.
+   *
+   * <p>Uses CouchDB's database info endpoint, which returns database metadata including the {@code
+   * doc_count} field.
+   *
+   * @param db target CouchDB database
+   * @return number of documents in the database, or 0 if the count cannot be determined
+   */
+  private long getDocumentCount(Database db) {
+    String url = String.format("%s/%s", baseUrl, db.getDatabaseName());
+    Map<String, Object> resp =
+        safeExecute(() -> restTemplate.getForObject(url, Map.class), db.getDatabaseName());
 
     if (resp == null) return 0;
 
     Object count = resp.get("doc_count");
     return count instanceof Number number ? number.longValue() : 0;
+  }
+
+  /**
+   * Checks whether a CouchDB database exists and creates it if it does not.
+   *
+   * <p>Uses CouchDB's HEAD endpoint, which returns 200 for existing databases and 404 for missing
+   * ones. A 404 response triggers {@link #createDatabase(Database)}.
+   *
+   * @param db database to verify
+   */
+  private void ensureDatabaseExists(Database db) {
+    String url = String.format("%s/%s", baseUrl, db.getDatabaseName());
+    try {
+      safeExecute(
+          () -> restTemplate.exchange(url, HttpMethod.HEAD, null, Void.class),
+          db.getDatabaseName());
+    } catch (HttpClientErrorException.NotFound ex) {
+      createDatabase(db);
+    }
+  }
+
+  /**
+   * Creates a CouchDB database using CouchDB's PUT endpoint.
+   *
+   * <p>If the database already exists (for example when multiple instances start concurrently),
+   * CouchDB rejects the request with a 412 response. In that case existence is confirmed with a
+   * follow-up HEAD request and initialization continues. Any other creation failure, or a failure
+   * that cannot be confirmed, is propagated to the caller.
+   *
+   * @param db database to create
+   */
+  private void createDatabase(Database db) {
+    String url = String.format("%s/%s", baseUrl, db.getDatabaseName());
+    try {
+      safeExecute(
+          () -> restTemplate.exchange(url, HttpMethod.PUT, null, Void.class), db.getDatabaseName());
+    } catch (DatabaseConnectionException ex) {
+      try {
+        safeExecute(
+            () -> restTemplate.exchange(url, HttpMethod.HEAD, null, Void.class),
+            db.getDatabaseName());
+        log.info("Database {} already exists, continuing initialization", db.getDatabaseName());
+      } catch (HttpClientErrorException.NotFound notFound) {
+        throw ex;
+      }
+    }
   }
 
   /**
