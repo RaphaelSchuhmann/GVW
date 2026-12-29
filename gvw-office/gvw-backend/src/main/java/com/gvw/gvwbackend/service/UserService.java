@@ -15,11 +15,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 
 /**
  * Service responsible for managing application users.
@@ -76,7 +76,7 @@ public class UserService {
           String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 401)));
     }
 
-    User user = getUserByUserId(userId, ErrorAction.READ_ONE);
+    User user = getUserById(userId, ErrorAction.READ_ONE);
 
     return new UserResponseDTO(
         user.getEmail(),
@@ -148,7 +148,7 @@ public class UserService {
           String.valueOf(ErrorDomain.USER.createCode(ErrorAction.CHECK, 400)));
     }
 
-    getUserByID(id, ErrorAction.CHECK);
+    getUserById(id, ErrorAction.CHECK);
   }
 
   /**
@@ -246,7 +246,7 @@ public class UserService {
 
     log.info("Starting password reset using user id");
 
-    User user = getUserByID(id, ErrorAction.UPDATE);
+    User user = getUserById(id, ErrorAction.UPDATE);
 
     log.debug("User retrieved using user id");
 
@@ -323,7 +323,7 @@ public class UserService {
   public String updateUser(UpdateUserAdminRequestDTO request) {
     request = request.withNormalizedEmail();
 
-    User user = getUserByID(request.id(), ErrorAction.UPDATE);
+    User user = getUserById(request.id(), ErrorAction.UPDATE);
 
     if (!isOrphan(user.getMemberId())) {
       throw new BadRequestException(
@@ -368,7 +368,7 @@ public class UserService {
           String.valueOf(ErrorDomain.USER.createCode(ErrorAction.DELETE, 400)));
     }
 
-    User user = getUserByID(id, ErrorAction.DELETE);
+    User user = getUserById(id, ErrorAction.DELETE);
 
     if (!isOrphan(user.getMemberId())) {
       throw new BadRequestException(
@@ -394,15 +394,18 @@ public class UserService {
       return "";
     }
 
-    List<User> users =
-        dbService.findByQuery(
-            Database.USERS, Map.of("selector", Map.of("userId", id), "limit", 1), User.class);
-    if (users == null || users.isEmpty()) {
-      log.debug("Resolving user ID to email failed: no matchin user found");
+    User user;
+    try {
+      user = dbService.findById(Database.USERS, id, User.class);
+    } catch (HttpClientErrorException.NotFound e) {
+      user = null;
+    }
+    if (user == null) {
+      log.debug("Resolving user ID to email failed: no matching user found");
       return "";
     }
 
-    String email = users.getFirst().getEmail();
+    String email = user.getEmail();
     return email == null ? "" : email;
   }
 
@@ -424,40 +427,27 @@ public class UserService {
   }
 
   /**
-   * Retrieves a user by their authentication user identifier.
+   * Retrieves a user by their CouchDB document identifier.
    *
-   * <p>Queries the user collection using the provided user identifier and returns the first
-   * matching user. Throws an exception when no matching user exists.
-   *
-   * @param userId authentication identifier of the user
-   * @param action action context used for generating the error code
-   * @return the matching user entity
-   * @throws NotFoundException if no user with the given identifier exists
-   */
-  public User getUserByUserId(String userId, ErrorAction action) {
-    Map<String, Object> query = Map.of("selector", Map.of("userId", userId), "limit", 1);
-    List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
-
-    if (users == null || users.isEmpty())
-      throw new NotFoundException(String.valueOf(ErrorDomain.USER.createCode(action, 404)));
-
-    return users.getFirst();
-  }
-
-  /**
-   * Retrieves a user by their database document identifier.
+   * <p>The identifier is the {@code _id} of the user document, which is also the subject stored in
+   * issued JWT tokens.
    *
    * <p>Loads the user directly from the database using its document ID and throws an exception when
    * no matching user exists.
    *
-   * @param id database identifier of the user document
+   * @param id CouchDB document identifier of the user
    * @param action action context used for generating the error code
    * @return the matching user entity
    * @throws NotFoundException if no user with the given identifier exists
    */
-  private User getUserByID(String id, ErrorAction action) {
+  public User getUserById(String id, ErrorAction action) {
     log.debug("Looking up user by database ID: {}", id);
-    User user = dbService.findById(Database.USERS, id, User.class);
+    User user;
+    try {
+      user = dbService.findById(Database.USERS, id, User.class);
+    } catch (HttpClientErrorException.NotFound e) {
+      user = null;
+    }
     log.debug("User lookup returned: {}", user != null ? "user found" : "null");
 
     if (user == null) {
@@ -501,10 +491,7 @@ public class UserService {
     user.setAddress(request.address());
     user.setChangePassword(true);
     user.setFirstLogin(true);
-    user.setUserId(UUID.randomUUID().toString());
     user.setRole(Role.fromString(request.role()));
-    user.setFailedLoginAttempts(0);
-    user.setLockUntil(null);
 
     return user;
   }

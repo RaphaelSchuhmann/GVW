@@ -148,7 +148,7 @@ public class AuthMiddleware extends OncePerRequestFilter {
       String userId = jwtService.extractUserId(token);
       Claims claims = jwtService.extractAllClaims(token);
 
-      User user = userService.getUserByUserId(userId, ErrorAction.AUTH);
+      User user = userService.getUserById(userId, ErrorAction.AUTH);
 
       if (!user.getUserActive()) {
         sendUnauthorized(response);

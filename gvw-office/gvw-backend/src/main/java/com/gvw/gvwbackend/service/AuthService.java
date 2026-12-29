@@ -1,10 +1,10 @@
 package com.gvw.gvwbackend.service;
 
-import com.gvw.gvwbackend.dto.request.ChangePwRequestDTO;
 import com.gvw.gvwbackend.dto.request.LoginRequestDTO;
 import com.gvw.gvwbackend.dto.response.AutoLoginResponseDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
 import com.gvw.gvwbackend.exception.*;
+import com.gvw.gvwbackend.model.AuthState;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.helper.Database;
 import java.io.BufferedReader;
@@ -21,6 +21,7 @@ import java.util.stream.IntStream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 
 /**
  * Handles authentication-related operations.
@@ -84,94 +85,59 @@ public class AuthService {
             1);
     List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
 
-    if (users.isEmpty())
+    if (users.isEmpty()) {
       throw new InvalidCredentialsException(
           String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 401)));
+    }
 
     User user = users.getFirst();
     Instant now = Instant.now();
 
-    if (user.getLockUntil() != null && now.isBefore(user.getLockUntil())) {
+    AuthState userAuthState = getAuthStateForUserId(user.getId());
+
+    if (userAuthState != null
+        && userAuthState.getLockUntil() != null
+        && now.isBefore(userAuthState.getLockUntil())) {
       throw new TooManyRequestsException(
           String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 429)),
-          user.getLockUntil().toEpochMilli());
+          userAuthState.getLockUntil().toEpochMilli());
     }
 
-    String rev;
+    if (userAuthState == null) {
+      userAuthState = createNewAuthStateForUserId(user.getId());
+    }
 
     if (!passwordEncoder.matches(requestDTO.password(), user.getPassword())) {
-      int failedAttempts = Optional.ofNullable(user.getFailedLoginAttempts()).orElse(0);
+      int failedAttempts = Optional.ofNullable(userAuthState.getFailedLoginAttempts()).orElse(0);
+
+      // Rate limit user
       if (failedAttempts >= 4) {
-        user.setLockUntil(Instant.now().plus(Duration.ofMinutes(15)));
-        dbService.update(Database.USERS, user.getId(), user);
+        userAuthState.setLockUntil(Instant.now().plus(Duration.ofMinutes(15)));
+        dbService.update(Database.AUTH_STATE, userAuthState.getId(), userAuthState);
 
         log.warn("User got locked out");
 
         throw new TooManyRequestsException(
             String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 429)),
-            user.getLockUntil().toEpochMilli());
-      } else {
-        user.setFailedLoginAttempts(failedAttempts + 1);
-        dbService.update(Database.USERS, user.getId(), user);
-
-        throw new InvalidCredentialsException(
-            String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 401)));
+            userAuthState.getLockUntil().toEpochMilli());
       }
-    } else {
-      user.setFailedLoginAttempts(0);
-      user.setLockUntil(null);
-      rev = dbService.update(Database.USERS, user.getId(), user);
+
+      userAuthState.setFailedLoginAttempts(failedAttempts + 1);
+      dbService.update(Database.AUTH_STATE, userAuthState.getId(), userAuthState);
+
+      throw new InvalidCredentialsException(
+          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 401)));
     }
+
+    // Valid login data reset lock until and failed login attempts
+    userAuthState.setFailedLoginAttempts(0);
+    userAuthState.setLockUntil(null);
+    dbService.update(Database.AUTH_STATE, userAuthState.getId(), userAuthState);
 
     String token =
-        jwtService.generateToken(user.getUserId(), Map.of("role", user.getRole().getValue()));
+        jwtService.generateToken(user.getId(), Map.of("role", user.getRole().getValue()));
 
-    return new LoginResponseDTO(
-        token,
-        user.getLockUntil());
-  }
-
-  /**
-   * Changes the password of an existing user.
-   *
-   * <p>The old password must be verified before changing the password. New passwords cannot be
-   * identical to the current password.
-   *
-   * <p>This method also clears account flags related to first login and forced password changes.
-   *
-   * @param requestDTO password change request containing user credentials
-   * @return updated CouchDB document revision
-   */
-  public String changePassword(ChangePwRequestDTO requestDTO) {
-    Map<String, Object> query =
-        Map.of(
-            "selector", Map.of("email", requestDTO.email().toLowerCase(Locale.ROOT)), "limit", 1);
-    List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
-
-    if (users.isEmpty())
-      throw new InvalidCredentialsException(
-          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.UPDATE, 401)));
-
-    User user = users.getFirst();
-
-    // Ensure new password is not the same as old password
-    if (passwordEncoder.matches(requestDTO.newPassword(), user.getPassword())) {
-      throw new ConflictException(
-          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.UPDATE, 409)));
-    }
-
-    // Authenticate user
-    if (!passwordEncoder.matches(requestDTO.oldPassword(), user.getPassword())) {
-      throw new InvalidCredentialsException(
-          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.UPDATE, 401)));
-    }
-
-    String hashedPassword = passwordEncoder.encode(requestDTO.newPassword());
-    user.setPassword(hashedPassword);
-    user.setChangePassword(false);
-    user.setFirstLogin(false);
-
-    return dbService.update(Database.USERS, user.getId(), user);
+    return new LoginResponseDTO(token, userAuthState.getLockUntil());
   }
 
   /**
@@ -189,15 +155,16 @@ public class AuthService {
           String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTO_AUTH, 401)));
     }
 
-    Map<String, Object> query =
-        Map.of("selector", Map.of("userId", id, "userActive", true), "limit", 1);
-    List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
-    if (users == null || users.isEmpty()) {
+    User user;
+    try {
+      user = dbService.findById(Database.USERS, id, User.class);
+    } catch (HttpClientErrorException.NotFound e) {
+      user = null;
+    }
+    if (user == null || !Boolean.TRUE.equals(user.getUserActive())) {
       throw new InvalidCredentialsException(
           String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTO_AUTH, 401)));
     }
-
-    User user = users.getFirst();
 
     return new AutoLoginResponseDTO(
         user.getEmail(),
@@ -270,6 +237,29 @@ public class AuthService {
 
     } catch (IOException e) {
       throw new IllegalStateException("Failed to load password word list", e);
+    }
+  }
+
+  private AuthState createNewAuthStateForUserId(String userId) {
+    AuthState newAuthState =
+        AuthState.builder().id(userId).userId(userId).failedLoginAttempts(0).build();
+    dbService.insert(Database.AUTH_STATE, newAuthState);
+
+    AuthState created = getAuthStateForUserId(userId);
+
+    if (created == null) {
+      log.error("Unable to create new auth state for user {}", userId);
+      throw new RuntimeException("Error while creating new auth state");
+    }
+
+    return created;
+  }
+
+  private AuthState getAuthStateForUserId(String userId) {
+    try {
+      return dbService.findById(Database.AUTH_STATE, userId, AuthState.class);
+    } catch (HttpClientErrorException.NotFound e) {
+      return null;
     }
   }
 }

@@ -348,8 +348,7 @@ class DbServiceTest {
 
     ReflectionTestUtils.invokeMethod(dbService, "initialize");
 
-    verify(restTemplate, times(2))
-        .exchange(eq(url), eq(HttpMethod.HEAD), isNull(), eq(Void.class));
+    verify(restTemplate, times(2)).exchange(eq(url), eq(HttpMethod.HEAD), isNull(), eq(Void.class));
     verifyNoInteractions(shutdownService);
   }
 

@@ -1,6 +1,5 @@
 package com.gvw.gvwbackend.controller;
 
-import com.gvw.gvwbackend.dto.request.ChangePwRequestDTO;
 import com.gvw.gvwbackend.dto.request.LoginRequestDTO;
 import com.gvw.gvwbackend.dto.response.AutoLoginResponseDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
@@ -10,8 +9,6 @@ import com.gvw.gvwbackend.exception.ErrorResource;
 import com.gvw.gvwbackend.exception.handler.ErrorContext;
 import com.gvw.gvwbackend.service.AuthService;
 import jakarta.validation.Valid;
-import java.util.Map;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -27,17 +24,6 @@ public class AuthController {
   @ErrorContext(domain = ErrorDomain.AUTH, action = ErrorAction.AUTH, resource = ErrorResource.NONE)
   public LoginResponseDTO login(@Valid @RequestBody LoginRequestDTO loginRequest) {
     return authService.login(loginRequest);
-  }
-
-  @PostMapping("/changePw")
-  @ResponseStatus(HttpStatus.OK)
-  @ErrorContext(
-      domain = ErrorDomain.AUTH,
-      action = ErrorAction.UPDATE,
-      resource = ErrorResource.NONE)
-  public Map<String, Object> changePw(@Valid @RequestBody ChangePwRequestDTO changePwRequest) {
-    String rev = authService.changePassword(changePwRequest);
-    return Map.of("rev", rev);
   }
 
   @GetMapping("/auto")

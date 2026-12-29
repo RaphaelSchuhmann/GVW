@@ -15,7 +15,8 @@ public enum Database {
   FEEDBACKS("feedbacks"),
   BUG_REPORTS("bug_reports"),
   SCORE_ID_COUNTERS("score_id_counters"),
-  DEPLOYMENTS("deployments");
+  DEPLOYMENTS("deployments"),
+  AUTH_STATE("auth_state");
 
   private final String databaseName;
 

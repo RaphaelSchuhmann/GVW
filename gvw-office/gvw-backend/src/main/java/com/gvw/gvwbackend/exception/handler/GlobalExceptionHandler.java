@@ -117,7 +117,7 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ErrorResponseDTO> handleTooManyRequests(TooManyRequestsException ex) {
     return generateResponse(
         ex.getMessage(),
-        Map.of("retryAfter", ex.getRetryAfterSeconds()),
+        Map.of("lockedUntil", ex.getRetryAfterSeconds()),
         HttpStatus.TOO_MANY_REQUESTS);
   }
 

@@ -76,7 +76,6 @@ class MemberServiceTest {
 
     user = new User();
     user.setId("user-1");
-    user.setUserId("auth-user-1");
     user.setEmail("john@example.com");
     user.setPassword("encodedPassword");
     user.setRole(Role.MEMBER);

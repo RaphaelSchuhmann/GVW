@@ -2,7 +2,6 @@ package com.gvw.gvwbackend.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import java.time.Instant;
 import lombok.*;
 
 @Data
@@ -28,14 +27,10 @@ public class User {
   private Boolean changePassword;
   private Boolean firstLogin;
 
-  private String userId;
   private Role role;
   private String memberId;
-  private Integer failedLoginAttempts;
 
   private Boolean userActive;
-
-  private Instant lockUntil;
 
   @Builder.Default private final String type = "user";
 }

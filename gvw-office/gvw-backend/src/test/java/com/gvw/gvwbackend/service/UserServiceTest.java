@@ -48,7 +48,6 @@ class UserServiceTest {
   void setUp() {
     user = new User();
     user.setId("user-1");
-    user.setUserId("auth-user-1");
     user.setEmail("test@example.com");
     user.setName("John Doe");
     user.setPassword("encodedPassword");
@@ -68,13 +67,9 @@ class UserServiceTest {
 
   @Test
   void getUser_Success() {
-    when(dbService.findByQuery(
-            Database.USERS,
-            Map.of("selector", Map.of("userId", "auth-user-1"), "limit", 1),
-            User.class))
-        .thenReturn(List.of(user));
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
 
-    UserResponseDTO result = userService.getUser("auth-user-1");
+    UserResponseDTO result = userService.getUser("user-1");
 
     assertEquals("test@example.com", result.email());
     assertEquals("member", result.role());
@@ -323,13 +318,9 @@ class UserServiceTest {
 
   @Test
   void resolveUserIdToEmail_Success() {
-    when(dbService.findByQuery(
-            Database.USERS,
-            Map.of("selector", Map.of("userId", "auth-user-1"), "limit", 1),
-            User.class))
-        .thenReturn(List.of(user));
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
 
-    String result = userService.resolveUserIdToEmail("auth-user-1");
+    String result = userService.resolveUserIdToEmail("user-1");
 
     assertEquals("test@example.com", result);
   }
@@ -343,40 +334,24 @@ class UserServiceTest {
 
   @Test
   void resolveUserIdToEmail_NotFound_ReturnsEmptyString() {
-    when(dbService.findByQuery(
-            Database.USERS,
-            Map.of("selector", Map.of("userId", "non-existent"), "limit", 1),
-            User.class))
-        .thenReturn(List.of());
-
     String result = userService.resolveUserIdToEmail("non-existent");
 
     assertEquals("", result);
   }
 
   @Test
-  void getUserByUserId_Success() {
-    when(dbService.findByQuery(
-            Database.USERS,
-            Map.of("selector", Map.of("userId", "auth-user-1"), "limit", 1),
-            User.class))
-        .thenReturn(List.of(user));
+  void getUserById_Success() {
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
 
-    User result = userService.getUserByUserId("auth-user-1", ErrorAction.READ_ONE);
+    User result = userService.getUserById("user-1", ErrorAction.READ_ONE);
 
     assertEquals("user-1", result.getId());
   }
 
   @Test
-  void getUserByUserId_NotFound_ThrowsNotFound() {
-    when(dbService.findByQuery(
-            Database.USERS,
-            Map.of("selector", Map.of("userId", "non-existent"), "limit", 1),
-            User.class))
-        .thenReturn(List.of());
-
+  void getUserById_NotFound_ThrowsNotFound() {
     assertThrows(
         NotFoundException.class,
-        () -> userService.getUserByUserId("non-existent", ErrorAction.READ_ONE));
+        () -> userService.getUserById("non-existent", ErrorAction.READ_ONE));
   }
 }
