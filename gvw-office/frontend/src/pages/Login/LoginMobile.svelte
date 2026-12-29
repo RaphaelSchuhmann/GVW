@@ -1,109 +1,31 @@
 <script>
     import { route } from "../../services/utils.js";
+
+    import ToastStack from "../../components/ToastStack.svelte";
+    import Card from "../../components/Card.svelte";
     import Logo from "../../assets/logo.svg";
     import Input from "../../components/Input.svelte";
     import Button from "../../components/Button.svelte";
-    import ToastStack from "../../components/ToastStack.svelte";
-    import { clearValue, getValue, setValue } from "../../services/store";
-    import { auth } from "../../stores/auth.svelte.js";
-    import { user } from "../../stores/user.svelte";
-    import { addToast } from "../../stores/toasts.svelte";
-    import { loginUser, authenticateUser } from "../../services/loginService";
-    import { normalizeResponse } from "../../api/http.svelte";
-    import { handleGlobalApiError } from "../../api/globalErrorHandler.svelte";
+    import Spinner from "../../components/Spinner.svelte";
+    import { login } from "../../services/authService.svelte.js";
 
-    let email = "";
-    let password = "";
-    let isFetching = $state(false);
-
-    $effect(() => {
-        const checkAuth = async () => {
-            const authToken = getValue("authToken");
-
-            if (authToken) {
-                const { resp, body } = await authenticateUser(authToken);
-                const normalizedResponse = normalizeResponse(resp);
-
-                if (handleGlobalApiError(normalizedResponse)) return;
-                if (!body || !normalizedResponse.ok) return;
-
-                Object.assign(auth, { token: authToken });
-                Object.assign(user, { email: body.email });
-
-                if (body.changePassword) {
-                    clearValue("authToken");
-                    setValue("authToken_BCPW", authToken);
-                    await route(`/changePassword?firstLogin=${body.firstLogin}`);
-                    return;
-                }
-
-                await route("/dashboard");
-            }
-        };
-        checkAuth();
+    let inputs = $state({
+        email: "",
+        password: ""
     });
 
-    /**
-     * Handles user login process
-     */
-    async function btnLogin() {
-        if (!email) {
-            addToast({
-                title: "Email darf nicht leer sein",
-                type: "error"
-            });
-            return;
-        }
+    let isLoggingIn = $state(false);
 
-        if (!password) {
-            addToast({
-                title: "Password darf nicht leer sein!",
-                type: "error"
-            });
-            return;
-        }
-
-        if (isFetching) return;
-        isFetching = true;
+    async function submitLogin() {
+        isLoggingIn = true;
 
         try {
-            const { resp, body } = await loginUser(email, password);
-            const normalizedResponse = normalizeResponse(resp);
-
-            if (!normalizedResponse.ok) {
-                if (normalizedResponse.errorType === "REQUESTTIMEOUT") {
-                    addToast({
-                        title: "Zu viele Anmeldeversuche",
-                        type: "warning",
-                    });
-                    return;
-                }
-
-                if (handleGlobalApiError(normalizedResponse)) return;
-
-                return;
-            }
-
-            if (!body?.authToken) {
-                addToast({
-                    title: "Anmeldung fehlgeschlagen",
-                    type: "error",
-                });
-                return;
-            }
-
-            Object.assign(auth, { token: body.authToken });
-            Object.assign(user, { email: email });
-
-            if (body.changePassword) {
-                setValue("authToken_BCPW", body.authToken);
-                await route(`/changePassword?firstLogin=${body.firstLogin}`);
-            } else {
-                setValue("authToken", body.authToken);
+            const result = await login(inputs.email, inputs.password);
+            if (result) {
                 await route("/dashboard");
             }
         } finally {
-            isFetching = false;
+            isLoggingIn = false;
         }
     }
 </script>
@@ -111,42 +33,32 @@
 <ToastStack isMobile={true} />
 
 <main class="bg-gv-bg-bar w-dvw h-dvh flex items-center justify-center">
-    <div class="p-10 h-full w-full bg-white flex flex-col items-center">
+    <div class="p-7 h-full w-full bg-white flex flex-col items-center">
         <img
             src={Logo}
             alt="Logo"
-            class="min-[530px]:w-1/5 max-[530px]:w-2/5 rounded-full border-2 border-gv-border"
+            class="w-1/4 rounded-full border-2 border-gv-border"
         />
         <p class="font-semibold text-dt-1 mt-5 text-center">GVW Office</p>
         <p class="text-gv-light-text text-dt-3 text-center">
             Gesangverein Weppersdorf
         </p>
-
-        <Input
-            bind:value={email}
-            type="email"
-            placeholder="ihre.email@email.com"
-            title="E-Mail"
-            marginTop="5"
-        />
-
-        <Input
-            bind:value={password}
-            type="password"
-            placeholder=""
-            title="Passwort"
-            marginTop="10"
-        />
-
-        <Button
-            type="primary"
-            marginTop="10"
-            onclick={btnLogin}
-            isSubmit={true}
-            disabled={isFetching}
-        >
-            <span class="material-symbols-rounded">login</span>
-            <p class="ml-3">Anmelden</p>
-        </Button>
+        <div class="flex flex-col w-full items-start justify-start gap-6 mt-4">
+            <Input title="E-Mail" placeholder="ihre.email@beispiel.com" bind:value={inputs.email} />
+            <Input title="Passwort" type="password" bind:value={inputs.password} />
+            <button
+                class="underline underline-offset-2 cursor-pointer text-gv-dark-text hover:text-gv-light-text duration-75"
+                onclick={() => route("/reset/password")} disabled={isLoggingIn}>
+                Passwort zurücksetzen
+            </button>
+            <Button disabled={isLoggingIn} onclick={submitLogin}>
+                {#if isLoggingIn}
+                    <Spinner width="2/6" />
+                {:else}
+                    <span class="material-symbols-rounded">login</span>
+                    <span class="text-dt-4 ml-4">Anmelden</span>
+                {/if}
+            </Button>
+        </div>
     </div>
 </main>

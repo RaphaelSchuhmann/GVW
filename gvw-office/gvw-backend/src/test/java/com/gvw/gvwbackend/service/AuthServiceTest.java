@@ -66,10 +66,7 @@ class AuthServiceTest {
 
     LoginResponseDTO result = authService.login(request);
 
-    assertEquals("jwt-token", result.authToken());
-    assertFalse(result.changePassword());
-    assertFalse(result.firstLogin());
-    assertEquals("2-rev", result.rev());
+    assertEquals("jwt-token", result.token());
     assertEquals(0, user.getFailedLoginAttempts());
     assertNull(user.getLockUntil());
   }

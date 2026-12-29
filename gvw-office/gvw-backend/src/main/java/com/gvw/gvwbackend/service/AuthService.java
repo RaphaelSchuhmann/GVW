@@ -128,9 +128,7 @@ public class AuthService {
 
     return new LoginResponseDTO(
         token,
-        Boolean.TRUE.equals(user.getChangePassword()),
-        Boolean.TRUE.equals(user.getFirstLogin()),
-        rev);
+        user.getLockUntil());
   }
 
   /**
@@ -188,7 +186,7 @@ public class AuthService {
   public AutoLoginResponseDTO autoLogin(String id) {
     if (id == null || id.isBlank()) {
       throw new InvalidCredentialsException(
-          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 401)));
+          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTO_AUTH, 401)));
     }
 
     Map<String, Object> query =
@@ -196,7 +194,7 @@ public class AuthService {
     List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
     if (users == null || users.isEmpty()) {
       throw new InvalidCredentialsException(
-          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 401)));
+          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTO_AUTH, 401)));
     }
 
     User user = users.getFirst();

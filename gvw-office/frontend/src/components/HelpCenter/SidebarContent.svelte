@@ -1,7 +1,7 @@
 <script>
     import { route } from "../../services/utils.js";
     import { user } from "../../stores/user.svelte";
-    import { logout } from "../../services/userService.svelte";
+    import { logout } from "../../services/authService.svelte.js";
     import { helpCenterStore } from "../../stores/helpCenterStore.svelte";
 
     import SidebarButton from "./SidebarButton.svelte";

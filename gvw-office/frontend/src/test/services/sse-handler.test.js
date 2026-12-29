@@ -3,7 +3,7 @@ import { initSSE, teardownEventSource } from '../../services/sse-handler.js';
 import { EventSourcePolyfill } from 'event-source-polyfill';
 import { lastRefresh } from '../../stores/sseStore.svelte.js';
 import { auth } from '../../stores/auth.svelte.js';
-import { logout } from '../../services/userService.svelte.js';
+import { logout } from '../../services/authService.svelte.js';
 import { push } from 'svelte-spa-router';
 
 let mockEventSource;

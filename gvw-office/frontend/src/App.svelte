@@ -4,7 +4,6 @@
 
     import Login from "./pages/Login/LoginPage.svelte";
     import Dashboard from "./pages/Dashboard/DashboardPage.svelte";
-    import ChangePassword from "./pages/ChangePassword/ChangePasswordPage.svelte";
     import Members from "./pages/Members/MembersPage.svelte";
     import MemberDetails from "./pages/MemberDetails/MemberDetailsPage.svelte";
     import Events from "./pages/Events/EventsPage.svelte";
@@ -28,13 +27,11 @@
     import { ensureUserData } from "./services/userService.svelte";
     import { initSettingsSync } from "./services/appSettingsSyncService.svelte.js";
     import { initFontLoader } from "./stores/appLoading.svelte.js";
-    import { getTodayDeployments } from "./services/deploymentService.svelte.js";
     import DowntimeModal from "./components/Modals/DowntimeModal.svelte";
 
     const routes = {
         "/": Login,
         "/dashboard": Dashboard,
-        "/changePassword": ChangePassword,
         "/members": Members,
         "/members/details": MemberDetails,
         "/events": Events,

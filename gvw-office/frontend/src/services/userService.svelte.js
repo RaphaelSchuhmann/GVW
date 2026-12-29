@@ -136,41 +136,6 @@ function isStale(lastFetched) {
 }
 
 /**
- * Logs out the current user by clearing all user-related data and authentication state.
- *
- * Responsibilities:
- * - Resets the user store to its initial empty state
- * - Resets the filter service page state
- * - Tears down active EventSource connections
- * - Clears the authentication token from the auth store
- * - Removes the persisted auth token from local storage
- *
- * Behavior:
- * - Fully de-authenticates the user
- * - Should be called on manual logout or session expiration
- *
- * @function logout
- * @returns {void}
- */
-export function logout() {
-    Object.assign(user, {
-        name: "",
-        email: "",
-        role: "",
-        loaded: false,
-        phone: "",
-        address: "",
-        lastFetched: 0
-    });
-
-    resetPageState();
-    teardownEventSource();
-
-    Object.assign(auth, { token: "" });
-    clearValue("authToken");
-}
-
-/**
  * Map of in-flight user existence checks, keyed by user ID,
  * used to deduplicate concurrent requests for the same user.
  *

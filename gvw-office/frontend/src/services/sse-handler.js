@@ -1,7 +1,7 @@
 import { EventSourcePolyfill } from 'event-source-polyfill';
 import { lastRefresh } from "../stores/sseStore.svelte.js";
 import { auth } from "../stores/auth.svelte.js";
-import { logout } from "./userService.svelte.js";
+import { logout } from "./authService.svelte.js";
 import { push } from "svelte-spa-router";
 
 const apiUrl = import.meta.env.VITE_API_URL;

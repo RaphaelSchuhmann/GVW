@@ -28,7 +28,7 @@ export function normalizeResponse(response) {
     if (response.status === 401) return { ok: false, errorType: "UNAUTHORIZED", status: 401, message: errorCode };
     if (response.status === 404) return { ok: false, errorType: "NOTFOUND", status: 404, message: errorCode };
     if (response.status === 409) return { ok: false, errorType: "CONFLICT", status: 409, message: errorCode };
-    if (response.status === 429) return { ok: false, errorType: "REQUEST_TIMEOUT", status: 429, message: errorCode };
+    if (response.status === 429) return { ok: false, errorType: "RATE_LIMIT", status: 429, message: errorCode };
     if (response.status === 500) return { ok: false, errorType: "SERVER", status: response.status, message: errorCode };
     if (response.status === 502) return { ok: false, errorType: "REQUIRED_SERVICE_UNAVAILABLE", status: response.status, message: errorCode };
     if (response.status === 503) return { ok: false, errorType: "SYSTEM_MAINTENANCE", status: response.status, message: errorCode };
@@ -40,7 +40,6 @@ export function normalizeResponse(response) {
  * Performs an HTTP GET request with optional bearer token authorization.
  * 
  * @param {string} url - The endpoint URL to fetch.
- * @param {string} [customToken=""] - Optional token to override the authSvelte store token.
  * @param {boolean} [doAuth=true] - Whether to include the Authorization header.
  * @param {AbortSignal} [signal=null] - The abort signal from an AbortContorller.
  * @returns {Promise<Response | null>} The fetch response, or `null` if the request fails.
@@ -49,9 +48,9 @@ export function normalizeResponse(response) {
  * const resp = await httpGet("/api/data");
  * if (resp?.ok) console.log(await resp.json());
  */
-export async function httpGet(url, customToken = "", doAuth = true, signal = null) {
+export async function httpGet(url, doAuth = true, signal = null) {
     const headers = new Headers();
-    const token = customToken || auth.token;
+    const token = auth.token;
     if (doAuth && token) headers.append("Authorization", `Bearer ${token}`);
 
     try {
@@ -70,20 +69,19 @@ export async function httpGet(url, customToken = "", doAuth = true, signal = nul
  *
  * @param {string} url - The endpoint URL to post to.
  * @param {any} body - The data to send as JSON in the request body.
- * @param {string} [customToken=""] - Optional token to override the authSvelte store token.
  * @param {boolean} [doAuth=true] - Whether to include the Authorization header.
  * @param {boolean} [usingFormData=false] - Set to true if sending FormData instead of JSON.
  * @returns {Promise<Response | null>} The fetch response, or `null` if the request fails.
  *
  * @example
- * const resp = await httpPost("/api/update", { name: "Raphael" });
+ * const resp = await httpPost("/api/update", { name: "Max" });
  * if (resp?.ok) console.log("Update successful");
  */
-export async function httpPost(url, body, customToken = "", doAuth = true, usingFormData = false) {
+export async function httpPost(url, body, doAuth = true, usingFormData = false) {
     const headers = new Headers();
     if (!usingFormData) headers.append("Content-Type", "application/json");
 
-    const token = customToken || auth.token;
+    const token = auth.token;
     if (doAuth && token) headers.append("Authorization", `Bearer ${token}`);
 
     try {
@@ -102,20 +100,19 @@ export async function httpPost(url, body, customToken = "", doAuth = true, using
  *
  * @param {string} url - The endpoint URL to patch to.
  * @param {any} body - The data to send as JSON in the request body.
- * @param {string} [customToken=""] - Optional token to override the auth store token.
  * @param {boolean} [doAuth=true] - Whether to include the Authorization header.
  * @param {boolean} [usingFormData=false] - Set to true if sending FormData instead of JSON.
  * @returns {Promise<Response | null>} The fetch response, or `null` if the request fails.
  *
  * @example
- * const resp = await httpPatch("/api/update", { name: "Raphael" });
+ * const resp = await httpPatch("/api/update", { name: "Max" });
  * if (resp?.ok) console.log("Update successful");
  */
-export async function httpPatch(url, body, customToken = "", doAuth = true, usingFormData = false) {
+export async function httpPatch(url, body, doAuth = true, usingFormData = false) {
     const headers = new Headers();
     if (!usingFormData) headers.append("Content-Type", "application/json");
 
-    const token = customToken || auth.token;
+    const token = auth.token;
     if (doAuth && token) headers.append("Authorization", `Bearer ${token}`);
 
     try {
@@ -133,7 +130,6 @@ export async function httpPatch(url, body, customToken = "", doAuth = true, usin
   * Performs an HTTP DELETE request with optional bearer token authorization.
  *
  * @param {string} url - The endpoint URL to delete to.
- * @param {string} [customToken=""] - Optional token to override the auth store token.
  * @param {boolean} [doAuth=true] - Whether to include the Authorization header.
  * @returns {Promise<Response | null>} The fetch response, or `null` if the request fails.
  *
@@ -141,10 +137,10 @@ export async function httpPatch(url, body, customToken = "", doAuth = true, usin
  * const resp = await httpDelete("/api/delete/{userId}");
  * if (resp?.ok) console.log("Delete successful");
  */
-export async function httpDelete(url, customToken = "", doAuth = true) {
+export async function httpDelete(url, doAuth = true) {
     const headers = new Headers();
 
-    const token = customToken || auth.token;
+    const token = auth.token;
     if (doAuth && token) headers.append("Authorization", `Bearer ${token}`);
 
     try {

@@ -1,6 +1,6 @@
 import { addToast, toasts } from "../stores/toasts.svelte";
 import { viewport } from "../stores/viewport.svelte";
-import { logout } from "../services/userService.svelte.js";
+import { logout } from "../services/authService.svelte.js";
 import { route } from "../services/utils.js";
 
 const DOMAINS = {
