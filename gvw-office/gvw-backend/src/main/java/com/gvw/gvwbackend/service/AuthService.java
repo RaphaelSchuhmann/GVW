@@ -40,17 +40,22 @@ import org.springframework.web.client.HttpClientErrorException;
 @Slf4j
 @Service
 public class AuthService {
-
   private final DbService dbService;
   private final PasswordEncoder passwordEncoder;
   private final JwtService jwtService;
+  private final AuthenticationCacheService authenticationCacheService;
   private static final SecureRandom random = new SecureRandom();
   private static final List<String> words = loadWords();
 
-  public AuthService(DbService dbService, PasswordEncoder passwordEncoder, JwtService jwtService) {
+  public AuthService(
+      DbService dbService,
+      PasswordEncoder passwordEncoder,
+      JwtService jwtService,
+      AuthenticationCacheService authenticationCacheService) {
     this.dbService = dbService;
     this.passwordEncoder = passwordEncoder;
     this.jwtService = jwtService;
+    this.authenticationCacheService = authenticationCacheService;
   }
 
   /**
@@ -134,7 +139,8 @@ public class AuthService {
     dbService.update(Database.AUTH_STATE, userAuthState.getId(), userAuthState);
 
     String token =
-        jwtService.generateToken(user.getId(), Map.of("role", user.getRole().getValue()));
+        jwtService.generateToken(
+            user.getId(), user.getTokenVersion(), Map.of("role", user.getRole().getValue()));
 
     return new LoginResponseDTO(token, userAuthState.getLockUntil());
   }
@@ -168,7 +174,28 @@ public class AuthService {
     return user.getEmail();
   }
 
-  public void logout(String userId) {}
+  /**
+   * Logs out a user by invalidating all previously issued JWTs.
+   *
+   * <p>Increments the user's token version in CouchDB and updates the cached version so that any
+   * token issued before this call is rejected on its next use.
+   *
+   * @param userId CouchDB document identifier of the user
+   * @throws BadRequestException if {@code userId} is null or blank
+   */
+  public void logout(String userId) {
+    if (userId == null || userId.isBlank()) {
+      throw new BadRequestException(
+          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.UTILITY, 400)));
+    }
+
+    User user = dbService.findById(Database.USERS, userId, User.class);
+
+    user.incrementTokenVersion();
+
+    dbService.update(Database.USERS, user.getId(), user);
+    authenticationCacheService.updateCachedVersion(user.getId(), user);
+  }
 
   /**
    * Generates a temporary human-readable password.

@@ -20,7 +20,7 @@ const apiUrl = import.meta.env.VITE_API_URL;
  * an auth token and password-change flags.
  *
  * @example
- * const { resp, body } = await login("user@example.com", "password123");
+ * const { resp, body } = await apiLogin("user@example.com", "password123");
  * if (resp?.ok) {
  *   console.log(body.authToken);
  * }
@@ -44,13 +44,37 @@ export async function apiLogin(email, password) {
  * if the request fails before a response is received.
  *
  * @example
- * const { resp } = await authenticate(token);
+ * const { resp } = await apiTryAuthenticate();
  * if (resp?.ok) {
  *   console.log("Authenticated");
  * }
  */
 export async function apiTryAuthenticate() {
     const resp = await httpGet(`${apiUrl}/auth/auto`);
+    if (!resp) return { resp: null, body: null };
+    const body = await parseBodySafe(resp);
+    return { resp, body };
+}
+
+/**
+ * Logs out the user.
+ *
+ * Sends a GET request to the `/auth/logout` endpoint with the token
+ * provided as an Authorization header.
+ *
+ * @returns {Promise<{ resp: Response | null, body: any | null }>}
+ * An object containing the raw fetch Response (`resp`) and the parsed
+ * JSON response body (`body`). Returns `{ resp: null, body: null }`
+ * if the request fails before a response is received.
+ *
+ * @example
+ * const { resp } = await apiLogout();
+ * if (resp?.ok) {
+ *   console.log("Logged out");
+ * }
+ */
+export async function apiLogout() {
+    const resp = await httpGet(`${apiUrl}/auth/logout`);
     if (!resp) return { resp: null, body: null };
     const body = await parseBodySafe(resp);
     return { resp, body };

@@ -49,6 +49,7 @@ public class MemberService {
   private final UserService userService;
   private final PDFGenerator pdfGenerator;
   private final TemplateEngine templateEngine;
+  private final AuthenticationCacheService authenticationCacheService;
 
   private static final DateTimeFormatter germanDateFormatter =
       DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(ZoneOffset.UTC);
@@ -89,13 +90,15 @@ public class MemberService {
       SseService sseService,
       UserService userService,
       PDFGenerator pdfGenerator,
-      TemplateEngine templateEngine) {
+      TemplateEngine templateEngine,
+      AuthenticationCacheService authenticationCacheService) {
     this.dbService = dbService;
     this.memberMapper = memberMapper;
     this.sseService = sseService;
     this.userService = userService;
     this.pdfGenerator = pdfGenerator;
     this.templateEngine = templateEngine;
+    this.authenticationCacheService = authenticationCacheService;
   }
 
   /**
@@ -264,6 +267,7 @@ public class MemberService {
 
     try {
       dbService.delete(Database.USERS, user.getId(), user.getRev());
+      authenticationCacheService.removeEntry(user.getId());
     } catch (Exception e) {
       log.warn("User with doc id {} could not be deleted and is now orphaned!", user.getId());
       throw e;
@@ -299,10 +303,18 @@ public class MemberService {
 
     request = request.withNormalizedEmail();
 
+    boolean roleChanged = member.getRole() != Role.fromString(request.role());
+
     memberMapper.updateMemberFromDto(request, member);
     memberMapper.updateUserFromDto(request, user);
 
+    if (roleChanged) {
+      user.incrementTokenVersion();
+    }
+
     member.setRev(request.rev());
+
+    Boolean wasUserActive = user.getUserActive();
 
     if (newStatus == MemberStatus.ACTIVE) {
       user.setUserActive(true);
@@ -318,6 +330,9 @@ public class MemberService {
 
     try {
       userRev = dbService.update(Database.USERS, user.getId(), user);
+      if (roleChanged || !Objects.equals(wasUserActive, user.getUserActive())) {
+        authenticationCacheService.updateCachedVersion(user.getId(), user);
+      }
     } catch (RuntimeException ex) {
       log.error("Linked user update failed, attempting to roll back member update", ex);
       rollbackMemberUpdate(originalMember, memberRev);
@@ -360,13 +375,18 @@ public class MemberService {
     member.setStatus(
         member.getStatus() == MemberStatus.ACTIVE ? MemberStatus.INACTIVE : MemberStatus.ACTIVE);
 
-    user.setUserActive(member.getStatus() == MemberStatus.ACTIVE);
+    boolean newUserActive = member.getStatus() == MemberStatus.ACTIVE;
+    boolean userActiveChanged = !Objects.equals(user.getUserActive(), newUserActive);
+    user.setUserActive(newUserActive);
 
     String memberRev = dbService.update(Database.MEMBERS, member.getId(), member);
 
     String userRev;
     try {
       userRev = dbService.update(Database.USERS, user.getId(), user);
+      if (userActiveChanged) {
+        authenticationCacheService.updateCachedVersion(user.getId(), user);
+      }
     } catch (RuntimeException ex) {
       log.error("Linked user update failed, attempting to roll back member update", ex);
       rollbackMemberUpdate(originalMember, memberRev);

@@ -32,4 +32,13 @@ public class User {
   @Builder.Default private Integer tokenVersion = 0;
 
   @Builder.Default private final String type = "user";
+
+  /**
+   * Increments the token version, treating a missing (legacy) version as 0.
+   *
+   * <p>Used to invalidate all previously issued JWTs for this user.
+   */
+  public void incrementTokenVersion() {
+    this.tokenVersion = (this.tokenVersion == null ? 0 : this.tokenVersion) + 1;
+  }
 }

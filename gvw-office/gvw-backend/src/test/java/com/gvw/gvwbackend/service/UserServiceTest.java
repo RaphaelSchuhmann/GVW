@@ -39,6 +39,8 @@ class UserServiceTest {
 
   @Mock private UserMapper userMapper;
 
+  @Mock private AuthenticationCacheService authenticationCacheService;
+
   @InjectMocks private UserService userService;
 
   private User user;
@@ -56,6 +58,7 @@ class UserServiceTest {
     user.setPhone("123456789");
     user.setAddress("123 Street");
     user.setMemberId("member-1");
+    user.setTokenVersion(0);
 
     member = new Member();
     member.setId("member-1");
@@ -206,6 +209,8 @@ class UserServiceTest {
     String result = userService.resetPasswordUsingId("user-1");
 
     assertEquals("2-def", result);
+    assertEquals(1, user.getTokenVersion());
+    verify(authenticationCacheService).updateCachedVersion("user-1", user);
     verify(mailService).sendMail(anyString(), anyString(), anyString(), anyMap());
   }
 
@@ -232,6 +237,8 @@ class UserServiceTest {
     String result = userService.resetPasswordUsingMemberId("member-1");
 
     assertEquals("2-def", result);
+    assertEquals(1, user.getTokenVersion());
+    verify(authenticationCacheService).updateCachedVersion("user-1", user);
     verify(mailService).sendMail(anyString(), anyString(), anyString(), anyMap());
   }
 
@@ -263,6 +270,36 @@ class UserServiceTest {
     String result = userService.updateUser(request);
 
     assertEquals("2-def", result);
+    assertEquals(0, user.getTokenVersion());
+    verify(authenticationCacheService, never()).updateCachedVersion(anyString(), any(User.class));
+    verify(sseService).sendRefresh("USER");
+  }
+
+  @Test
+  void updateUser_RoleChanged_IncrementsTokenVersion() {
+    UpdateUserAdminRequestDTO request =
+        new UpdateUserAdminRequestDTO(
+            "user-1",
+            "1-abc",
+            "Updated Name",
+            "new@example.com",
+            "987654321",
+            "456 Avenue",
+            "ADMIN");
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
+    when(dbService.findByQuery(
+            Database.MEMBERS, Map.of("selector", Map.of("_id", "member-1")), Member.class))
+        .thenReturn(List.of());
+    when(dbService.findByQuery(
+            Database.USERS, Map.of("selector", Map.of("email", "new@example.com")), User.class))
+        .thenReturn(List.of(user));
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
+
+    String result = userService.updateUser(request);
+
+    assertEquals("2-def", result);
+    assertEquals(1, user.getTokenVersion());
+    verify(authenticationCacheService).updateCachedVersion("user-1", user);
     verify(sseService).sendRefresh("USER");
   }
 
@@ -295,6 +332,7 @@ class UserServiceTest {
     userService.deleteUser("user-1");
 
     verify(dbService).delete(Database.USERS, "user-1", user.getRev());
+    verify(authenticationCacheService).removeEntry("user-1");
     verify(sseService).sendRefresh("USER");
   }
 

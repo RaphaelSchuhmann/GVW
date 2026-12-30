@@ -9,6 +9,7 @@ import com.gvw.gvwbackend.exception.handler.ErrorContext;
 import com.gvw.gvwbackend.service.AuthService;
 import jakarta.validation.Valid;
 import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -31,5 +32,11 @@ public class AuthController {
   public Map<String, String> autoLogin(@RequestAttribute("userId") String userId) {
     String email = authService.autoLogin(userId);
     return Map.of("email", email);
+  }
+
+  @GetMapping("/logout")
+  @ResponseStatus(HttpStatus.OK)
+  public void logout(@RequestAttribute("userId") String userId) {
+    authService.logout(userId);
   }
 }

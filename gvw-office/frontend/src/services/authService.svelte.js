@@ -1,17 +1,21 @@
 import { user } from "../stores/user.svelte.js";
 import { resetPageState } from "./filterService.svelte.js";
-import { teardownEventSource } from "./sse-handler.js";
+import { initSSE, teardownEventSource } from "./sse-handler.js";
 import { auth } from "../stores/auth.svelte.js";
 import { clearValue, setValue } from "./store.js";
-import { apiLogin, apiTryAuthenticate } from "../api/apiAuth.svelte.js";
+import { apiLogin, apiLogout, apiTryAuthenticate } from "../api/apiAuth.svelte.js";
 import { normalizeResponse } from "../api/http.svelte.js";
 import { handleGlobalApiError } from "../api/globalErrorHandler.svelte.js";
 import { addToast } from "../stores/toasts.svelte.js";
 import { viewport } from "../stores/viewport.svelte.js";
+import { initFontLoader } from "../stores/appLoading.svelte.js";
+import { initSettingsSync } from "./appSettingsSyncService.svelte.js";
+import { route } from "./utils.js";
 
 const isFetching = {
     login: false,
     autoAuth: false,
+    logout: false,
 }
 
 /**
@@ -31,22 +35,40 @@ const isFetching = {
  * @function logout
  * @returns {void}
  */
-export function logout() {
-    Object.assign(user, {
-        name: "",
-        email: "",
-        role: "",
-        loaded: false,
-        phone: "",
-        address: "",
-        lastFetched: 0
-    });
+export async function logout() {
+    if (isFetching.logout || !auth.token) return;
 
-    resetPageState();
-    teardownEventSource();
+    isFetching.logout = true;
 
-    Object.assign(auth, { token: "" });
-    clearValue("authToken");
+    try {
+        const { resp } = await apiLogout();
+        const normalized = normalizeResponse(resp);
+
+        // If the response is unauthorized it should continue with the logout procedure
+        if (!normalized.ok && normalized.errorType !== "UNAUTHORIZED") {
+            if (handleGlobalApiError(normalized)) return;
+        }
+
+        Object.assign(user, {
+            name: "",
+            email: "",
+            role: "",
+            loaded: false,
+            phone: "",
+            address: "",
+            lastFetched: 0
+        });
+
+        resetPageState();
+        teardownEventSource();
+
+        Object.assign(auth, { token: "" });
+        clearValue("authToken");
+
+        await route("/");
+    } finally {
+        isFetching.logout = false;
+    }
 }
 
 export async function login(email, password) {
@@ -85,6 +107,9 @@ export async function login(email, password) {
         Object.assign(auth, { token: body.token });
         Object.assign(user, { email: email });
 
+        initSSE();
+        initSettingsSync();
+
         return true;
     } finally {
         isFetching.login = false;
@@ -96,7 +121,7 @@ export async function automaticallyAuthenticate() {
     //       automatically when the app opens.
 
     // Technically it should be impossible to have two calls of this functions at the same time
-    if (isFetching.autoAuth) return false;
+    if (isFetching.autoAuth || !auth.token) return false;
 
     isFetching.autoAuth = true;
 

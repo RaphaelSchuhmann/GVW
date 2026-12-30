@@ -51,8 +51,6 @@
     };
 
     $effect(() => {
-        initSSE();
-        initSettingsSync();
         initFontLoader();
 
         if (!user.loaded && getValue("authToken")) {

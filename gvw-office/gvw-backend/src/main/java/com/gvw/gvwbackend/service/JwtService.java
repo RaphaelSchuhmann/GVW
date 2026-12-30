@@ -57,11 +57,14 @@ public class JwtService {
    * that the token was created by this backend and has not been modified.
    *
    * @param userId identifier of the authenticated user
+   * @param tokenVersion version number used to invalidate tokens on logout
    * @param extraClaims additional data to include inside the token
    * @return signed JWT string
    */
-  public String generateToken(String userId, Map<String, Object> extraClaims) {
+  public String generateToken(
+      String userId, Integer tokenVersion, Map<String, Object> extraClaims) {
     return Jwts.builder()
+        .claim("version", tokenVersion)
         .claims(extraClaims)
         .subject(userId)
         .issuedAt(new Date())

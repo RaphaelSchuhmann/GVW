@@ -29,7 +29,6 @@
 
     async function handleLogout() {
         logout();
-        await route("/");
     }
 
     function openFeedback() {

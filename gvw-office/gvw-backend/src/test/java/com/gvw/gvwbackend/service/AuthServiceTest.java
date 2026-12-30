@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.gvw.gvwbackend.dto.request.LoginRequestDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
+import com.gvw.gvwbackend.exception.BadRequestException;
 import com.gvw.gvwbackend.exception.InvalidCredentialsException;
 import com.gvw.gvwbackend.exception.TooManyRequestsException;
 import com.gvw.gvwbackend.model.AuthState;
@@ -31,6 +32,8 @@ class AuthServiceTest {
 
   @Mock private JwtService jwtService;
 
+  @Mock private AuthenticationCacheService authenticationCacheService;
+
   @InjectMocks private AuthService authService;
 
   private User user;
@@ -43,6 +46,7 @@ class AuthServiceTest {
     user.setPassword("encodedPassword");
     user.setRole(Role.MEMBER);
     user.setUserActive(true);
+    user.setTokenVersion(0);
   }
 
   @Test
@@ -57,7 +61,7 @@ class AuthServiceTest {
         .thenReturn(List.of(user));
     when(dbService.findById(Database.AUTH_STATE, "user-1", AuthState.class)).thenReturn(authState);
     when(passwordEncoder.matches("password", "encodedPassword")).thenReturn(true);
-    when(jwtService.generateToken("user-1", Map.of("role", "member"))).thenReturn("jwt-token");
+    when(jwtService.generateToken("user-1", 0, Map.of("role", "member"))).thenReturn("jwt-token");
 
     LoginResponseDTO result = authService.login(request);
 
@@ -157,6 +161,39 @@ class AuthServiceTest {
   @Test
   void autoLogin_UserNotFound_ThrowsInvalidCredentials() {
     assertThrows(InvalidCredentialsException.class, () -> authService.autoLogin("non-existent"));
+  }
+
+  @Test
+  void logout_Success_IncrementsTokenVersion() {
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
+
+    authService.logout("user-1");
+
+    assertEquals(1, user.getTokenVersion());
+    verify(authenticationCacheService).updateCachedVersion("user-1", user);
+  }
+
+  @Test
+  void logout_NullTokenVersion_TreatedAsZero() {
+    user.setTokenVersion(null);
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
+
+    authService.logout("user-1");
+
+    assertEquals(1, user.getTokenVersion());
+    verify(authenticationCacheService).updateCachedVersion("user-1", user);
+  }
+
+  @Test
+  void logout_NullId_ThrowsBadRequest() {
+    assertThrows(BadRequestException.class, () -> authService.logout(null));
+  }
+
+  @Test
+  void logout_BlankId_ThrowsBadRequest() {
+    assertThrows(BadRequestException.class, () -> authService.logout("  "));
   }
 
   @Test

@@ -36,6 +36,7 @@ public class UserService {
   private final MailService mailService;
   private final SseService sseService;
   private final UserMapper userMapper;
+  private final AuthenticationCacheService authenticationCacheService;
 
   /**
    * Creates a new user service instance.
@@ -51,12 +52,14 @@ public class UserService {
       PasswordEncoder passwordEncoder,
       MailService mailService,
       SseService sseService,
-      UserMapper userMapper) {
+      UserMapper userMapper,
+      AuthenticationCacheService authenticationCacheService) {
     this.dbService = dbService;
     this.passwordEncoder = passwordEncoder;
     this.mailService = mailService;
     this.sseService = sseService;
     this.userMapper = userMapper;
+    this.authenticationCacheService = authenticationCacheService;
   }
 
   /**
@@ -292,9 +295,11 @@ public class UserService {
   private String resetPassword(User user) {
     String temporaryPassword = AuthService.generatePassword(3, 2);
 
+    user.incrementTokenVersion();
     user.setPassword(passwordEncoder.encode(temporaryPassword));
 
     String rev = dbService.update(Database.USERS, user.getId(), user);
+    authenticationCacheService.updateCachedVersion(user.getId(), user);
 
     log.debug("Sending password reset email");
     mailService.sendMail(
@@ -339,11 +344,23 @@ public class UserService {
       }
     }
 
+    boolean roleChanged = false;
+
+    // Role change -> invalidate users tokens
+    if (Role.fromString(request.role()) != user.getRole()) {
+      user.incrementTokenVersion();
+      roleChanged = true;
+    }
+
     userMapper.updateUserFromDto(request, user);
 
     user.setRev(request.rev());
 
     String rev = dbService.update(Database.USERS, user.getId(), user);
+
+    if (roleChanged) {
+      authenticationCacheService.updateCachedVersion(user.getId(), user);
+    }
 
     sseService.sendRefresh("USER");
 
@@ -375,6 +392,7 @@ public class UserService {
     }
 
     dbService.delete(Database.USERS, user.getId(), user.getRev());
+    authenticationCacheService.removeEntry(user.getId());
 
     sseService.sendRefresh("USER");
   }
