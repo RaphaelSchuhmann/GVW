@@ -8,15 +8,20 @@ import { normalizeResponse } from "../api/http.svelte.js";
 import { handleGlobalApiError } from "../api/globalErrorHandler.svelte.js";
 import { addToast } from "../stores/toasts.svelte.js";
 import { viewport } from "../stores/viewport.svelte.js";
-import { initFontLoader } from "../stores/appLoading.svelte.js";
 import { initSettingsSync } from "./appSettingsSyncService.svelte.js";
 import { route } from "./utils.js";
 
 const isFetching = {
     login: false,
     autoAuth: false,
-    logout: false,
-}
+    logout: false
+};
+
+addEventListener("storage", (e) => {
+    if (e.storageArea === localStorage && (e.key === "authToken" && e.key === null) && e.newValue === null) {
+        logout();
+    }
+});
 
 /**
  * Logs out the current user by clearing all user-related data and authentication state.
@@ -80,17 +85,17 @@ export async function login(email, password) {
         const { resp, body } = await apiLogin(email, password);
         const normalized = normalizeResponse(resp);
 
-        if (handleGlobalApiError(normalized)) return false;
-
-        if (normalized.errorType === "RATE_LIMIT" && body?.lockedUntil) {
-            const remainingMinutes = Math.ceil((new Date(body.lockedUntil).getTime() - Date.now()) / 60000);
+        if (normalized.errorType === "RATE_LIMIT" && body?.details.lockedUntil) {
+            const remainingMinutes = Math.ceil((new Date(body.details.lockedUntil).getTime() - Date.now()) / 60000);
             addToast({
                 title: "Zu viele Anmeldeversuche",
                 subTitle: `Konto gesperrt. Versuchen Sie es in ${remainingMinutes} Minute${remainingMinutes !== 1 ? "n" : ""} erneut.`,
-                type: "error",
+                type: "error"
             });
             return false;
         }
+
+        if (handleGlobalApiError(normalized)) return false;
 
         if (!body?.token) {
             console.log(body.token);

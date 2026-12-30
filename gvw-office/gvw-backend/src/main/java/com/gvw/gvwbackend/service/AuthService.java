@@ -115,7 +115,7 @@ public class AuthService {
       int failedAttempts = Optional.ofNullable(userAuthState.getFailedLoginAttempts()).orElse(0);
 
       // Rate limit user
-      if (failedAttempts >= 4) {
+      if (failedAttempts >= 3) {
         userAuthState.setLockUntil(Instant.now().plus(Duration.ofMinutes(15)));
         dbService.update(Database.AUTH_STATE, userAuthState.getId(), userAuthState);
 
