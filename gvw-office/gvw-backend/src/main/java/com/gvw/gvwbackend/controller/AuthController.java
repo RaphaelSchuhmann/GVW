@@ -1,7 +1,6 @@
 package com.gvw.gvwbackend.controller;
 
 import com.gvw.gvwbackend.dto.request.LoginRequestDTO;
-import com.gvw.gvwbackend.dto.response.AutoLoginResponseDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
 import com.gvw.gvwbackend.exception.ErrorAction;
 import com.gvw.gvwbackend.exception.ErrorDomain;
@@ -9,6 +8,7 @@ import com.gvw.gvwbackend.exception.ErrorResource;
 import com.gvw.gvwbackend.exception.handler.ErrorContext;
 import com.gvw.gvwbackend.service.AuthService;
 import jakarta.validation.Valid;
+import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -28,7 +28,8 @@ public class AuthController {
 
   @GetMapping("/auto")
   @ErrorContext(domain = ErrorDomain.AUTH, action = ErrorAction.AUTH, resource = ErrorResource.NONE)
-  public AutoLoginResponseDTO autoLogin(@RequestAttribute("userId") String userId) {
-    return authService.autoLogin(userId);
+  public Map<String, String> autoLogin(@RequestAttribute("userId") String userId) {
+    String email = authService.autoLogin(userId);
+    return Map.of("email", email);
   }
 }

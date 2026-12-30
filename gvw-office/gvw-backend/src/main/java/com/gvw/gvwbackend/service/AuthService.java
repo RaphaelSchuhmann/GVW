@@ -1,7 +1,6 @@
 package com.gvw.gvwbackend.service;
 
 import com.gvw.gvwbackend.dto.request.LoginRequestDTO;
-import com.gvw.gvwbackend.dto.response.AutoLoginResponseDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
 import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.model.AuthState;
@@ -149,7 +148,7 @@ public class AuthService {
    * @param id internal user identifier
    * @return user information required for automatic login handling
    */
-  public AutoLoginResponseDTO autoLogin(String id) {
+  public String autoLogin(String id) {
     if (id == null || id.isBlank()) {
       throw new InvalidCredentialsException(
           String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTO_AUTH, 401)));
@@ -166,11 +165,10 @@ public class AuthService {
           String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTO_AUTH, 401)));
     }
 
-    return new AutoLoginResponseDTO(
-        user.getEmail(),
-        Boolean.TRUE.equals(user.getChangePassword()),
-        Boolean.TRUE.equals(user.getFirstLogin()));
+    return user.getEmail();
   }
+
+  public void logout(String userId) {}
 
   /**
    * Generates a temporary human-readable password.

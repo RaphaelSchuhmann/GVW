@@ -360,12 +360,7 @@ public class MemberService {
     member.setStatus(
         member.getStatus() == MemberStatus.ACTIVE ? MemberStatus.INACTIVE : MemberStatus.ACTIVE);
 
-    if (member.getStatus() == MemberStatus.ACTIVE) {
-      user.setUserActive(true);
-      user.setChangePassword(true);
-    } else {
-      user.setUserActive(false);
-    }
+    user.setUserActive(member.getStatus() == MemberStatus.ACTIVE);
 
     String memberRev = dbService.update(Database.MEMBERS, member.getId(), member);
 

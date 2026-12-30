@@ -293,7 +293,6 @@ public class UserService {
     String temporaryPassword = AuthService.generatePassword(3, 2);
 
     user.setPassword(passwordEncoder.encode(temporaryPassword));
-    user.setChangePassword(true);
 
     String rev = dbService.update(Database.USERS, user.getId(), user);
 
@@ -489,8 +488,6 @@ public class UserService {
     user.setName(request.name());
     user.setPhone(request.phone());
     user.setAddress(request.address());
-    user.setChangePassword(true);
-    user.setFirstLogin(true);
     user.setRole(Role.fromString(request.role()));
 
     return user;

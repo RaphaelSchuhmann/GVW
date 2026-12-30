@@ -144,7 +144,6 @@ class EPWRServiceTest {
     admin.setId("admin-1");
     admin.setEmail("admin@example.com");
     admin.setPassword("old-password");
-    admin.setChangePassword(false);
 
     when(dbService.findByQuery(
             Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))

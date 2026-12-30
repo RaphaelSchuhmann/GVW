@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.gvw.gvwbackend.dto.request.LoginRequestDTO;
-import com.gvw.gvwbackend.dto.response.AutoLoginResponseDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
 import com.gvw.gvwbackend.exception.InvalidCredentialsException;
 import com.gvw.gvwbackend.exception.TooManyRequestsException;
@@ -44,8 +43,6 @@ class AuthServiceTest {
     user.setPassword("encodedPassword");
     user.setRole(Role.MEMBER);
     user.setUserActive(true);
-    user.setChangePassword(false);
-    user.setFirstLogin(false);
   }
 
   @Test
@@ -142,11 +139,9 @@ class AuthServiceTest {
   void autoLogin_Success() {
     when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
 
-    AutoLoginResponseDTO result = authService.autoLogin("user-1");
+    String result = authService.autoLogin("user-1");
 
-    assertEquals("test@example.com", result.email());
-    assertFalse(result.changePassword());
-    assertFalse(result.firstLogin());
+    assertEquals("test@example.com", result);
   }
 
   @Test

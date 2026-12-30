@@ -53,8 +53,6 @@ class UserServiceTest {
     user.setPassword("encodedPassword");
     user.setRole(Role.MEMBER);
     user.setUserActive(true);
-    user.setChangePassword(false);
-    user.setFirstLogin(false);
     user.setPhone("123456789");
     user.setAddress("123 Street");
     user.setMemberId("member-1");
@@ -208,7 +206,6 @@ class UserServiceTest {
     String result = userService.resetPasswordUsingId("user-1");
 
     assertEquals("2-def", result);
-    assertTrue(user.getChangePassword());
     verify(mailService).sendMail(anyString(), anyString(), anyString(), anyMap());
   }
 

@@ -188,7 +188,6 @@ public class EPWRService {
     for (User admin : admins) {
       String tempPw = AuthService.generatePassword(3, 2);
       admin.setPassword(passwordEncoder.encode(tempPw));
-      admin.setChangePassword(true);
 
       try {
         dbService.insert(Database.USERS, admin);

@@ -24,13 +24,12 @@ public class User {
   private String phone;
   private String address;
 
-  private Boolean changePassword;
-  private Boolean firstLogin;
-
   private Role role;
   private String memberId;
 
   private Boolean userActive;
+
+  @Builder.Default private Integer tokenVersion = 0;
 
   @Builder.Default private final String type = "user";
 }
