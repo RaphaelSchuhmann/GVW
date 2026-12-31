@@ -79,3 +79,10 @@ export async function apiLogout() {
     const body = await parseBodySafe(resp);
     return { resp, body };
 }
+
+export async function apiTriggerPasswordReset(email) {
+    const resp = await httpPost(`${apiUrl}/auth/trigger/reset`, { email: email });
+    if (!resp) return { resp: null, body: null };
+    const body = await parseBodySafe(resp);
+    return { resp, body };
+}

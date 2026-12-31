@@ -3,6 +3,7 @@
     import Router from "svelte-spa-router";
 
     import Login from "./pages/Login/LoginPage.svelte";
+    import TriggerPasswordReset from "./pages/TriggerPasswordReset/TriggerPasswordResetPage.svelte";
     import Dashboard from "./pages/Dashboard/DashboardPage.svelte";
     import Members from "./pages/Members/MembersPage.svelte";
     import MemberDetails from "./pages/MemberDetails/MemberDetailsPage.svelte";
@@ -21,16 +22,15 @@
     import HelpCenter from "./pages/HelpCenter/HelpCenterPage.svelte";
     import NotFound from "./pages/NotFound/NotFoundPage.svelte";
 
-    import { initSSE } from "./services/sse-handler.js";
     import { user } from "./stores/user.svelte";
     import { getValue } from "./services/store";
     import { ensureUserData } from "./services/userService.svelte";
-    import { initSettingsSync } from "./services/appSettingsSyncService.svelte.js";
     import { initFontLoader } from "./stores/appLoading.svelte.js";
     import DowntimeModal from "./components/Modals/DowntimeModal.svelte";
 
     const routes = {
         "/": Login,
+        "/reset/password": TriggerPasswordReset,
         "/dashboard": Dashboard,
         "/members": Members,
         "/members/details": MemberDetails,

@@ -3,7 +3,7 @@ import { resetPageState } from "./filterService.svelte.js";
 import { initSSE, teardownEventSource } from "./sse-handler.js";
 import { auth } from "../stores/auth.svelte.js";
 import { clearValue, setValue } from "./store.js";
-import { apiLogin, apiLogout, apiTryAuthenticate } from "../api/apiAuth.svelte.js";
+import { apiLogin, apiLogout, apiTriggerPasswordReset, apiTryAuthenticate } from "../api/apiAuth.svelte.js";
 import { normalizeResponse } from "../api/http.svelte.js";
 import { handleGlobalApiError } from "../api/globalErrorHandler.svelte.js";
 import { addToast } from "../stores/toasts.svelte.js";
@@ -14,7 +14,8 @@ import { route } from "./utils.js";
 const isFetching = {
     login: false,
     autoAuth: false,
-    logout: false
+    logout: false,
+    triggerPasswordReset: false,
 };
 
 addEventListener("storage", (e) => {
@@ -139,5 +140,28 @@ export async function automaticallyAuthenticate() {
         return !handleGlobalApiError(normalized);
     } finally {
         isFetching.autoAuth = false;
+    }
+}
+
+export async function triggerPasswordReset(email) {
+    if (isFetching.triggerPasswordReset || !email) return false;
+
+    isFetching.triggerPasswordReset = true;
+
+    try {
+        const { resp } = await apiTriggerPasswordReset(email);
+        const normalized = normalizeResponse(resp);
+
+        if (handleGlobalApiError(normalized)) return false;
+
+        addToast({
+            title: "Reset Link versendet",
+            subTitle: viewport.isMobile ? "" : "Der Link um das Passwort neu zu vergeben wurde an ihre E-Mail geschickt.",
+            type: "success"
+        });
+
+        return true;
+    } finally {
+        isFetching.triggerPasswordReset = false;
     }
 }
