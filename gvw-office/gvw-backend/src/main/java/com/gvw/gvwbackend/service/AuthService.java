@@ -1,6 +1,7 @@
 package com.gvw.gvwbackend.service;
 
 import com.gvw.gvwbackend.dto.request.LoginRequestDTO;
+import com.gvw.gvwbackend.dto.request.TriggerPasswordResetRequestDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
 import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.model.AuthState;
@@ -14,9 +15,13 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+
+import com.gvw.gvwbackend.util.HashUtil;
+import com.gvw.gvwbackend.util.TokenUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -44,18 +49,29 @@ public class AuthService {
   private final PasswordEncoder passwordEncoder;
   private final JwtService jwtService;
   private final AuthenticationCacheService authenticationCacheService;
+  private final UserService userService;
+  private final HashUtil hashUtil;
+  private final MailService mailService;
   private static final SecureRandom random = new SecureRandom();
   private static final List<String> words = loadWords();
+  private static final int MAX_PASSWORD_RESET_ATTEMPTS = 3;
+  private static final Duration PASSWORD_RESET_WINDOW = Duration.ofDays(1);
 
   public AuthService(
       DbService dbService,
       PasswordEncoder passwordEncoder,
       JwtService jwtService,
-      AuthenticationCacheService authenticationCacheService) {
+      AuthenticationCacheService authenticationCacheService,
+      UserService userService,
+      HashUtil hashUtil,
+      MailService mailService) {
     this.dbService = dbService;
     this.passwordEncoder = passwordEncoder;
     this.jwtService = jwtService;
     this.authenticationCacheService = authenticationCacheService;
+    this.userService = userService;
+    this.hashUtil = hashUtil;
+    this.mailService = mailService;
   }
 
   /**
@@ -197,6 +213,59 @@ public class AuthService {
     authenticationCacheService.updateCachedVersion(user.getId(), user);
   }
 
+  public void triggerPasswordReset(TriggerPasswordResetRequestDTO request) {
+    User user = userService.resolveEmailToUser(request.email(), ErrorAction.AUTH);
+    AuthState userAuthState = getAuthStateForUserId(user.getId());
+
+    if (userAuthState == null) {
+      userAuthState = createNewAuthStateForUserId(user.getId());
+    }
+
+    Instant now = Instant.now();
+    Instant windowStart = userAuthState.getPasswordResetWindowStart();
+
+    // Window missing or expired -> start a fresh window
+    if (windowStart == null || !now.isBefore(windowStart.plus(PASSWORD_RESET_WINDOW))) {
+      windowStart = now;
+      userAuthState.setPasswordResetWindowStart(now);
+      userAuthState.setPasswordResetAttempts(0);
+    }
+
+    int attempts = Optional.ofNullable(userAuthState.getPasswordResetAttempts()).orElse(0);
+    if (attempts >= MAX_PASSWORD_RESET_ATTEMPTS) {
+      Instant retryAfter = windowStart.plus(PASSWORD_RESET_WINDOW);
+      dbService.update(Database.AUTH_STATE, userAuthState.getId(), userAuthState);
+      throw new TooManyRequestsException(
+          String.valueOf(
+              ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 429, ErrorResource.PASSWORD_RESET)),
+          retryAfter.toEpochMilli());
+    }
+
+    userAuthState.setPasswordResetAttempts(attempts + 1);
+    dbService.update(Database.AUTH_STATE, userAuthState.getId(), userAuthState);
+
+    String token = TokenUtils.generateToken(32);
+    String tokenHash = hashUtil.createHash(token);
+
+    user.setPasswordResetToken(tokenHash);
+    user.setPasswordResetExpiresAt(Instant.now().plus(10, ChronoUnit.MINUTES));
+
+    dbService.update(Database.USERS, user.getId(), user);
+
+    // TODO: Replace url with live system url
+    String url = String.format("http://localhost:5173/#/new-password?token=%s&newAccount=false", token);
+
+    log.debug("Sending password reset email");
+
+    mailService.sendMail(
+            user.getEmail(),
+            "GVW-Office: Passwort zurücksetzen",
+            "mail/resetPassword",
+            Map.of("url", url));
+
+    log.debug("Password reset email sent successfully");
+  }
+
   /**
    * Generates a temporary human-readable password.
    *
@@ -267,7 +336,7 @@ public class AuthService {
 
   private AuthState createNewAuthStateForUserId(String userId) {
     AuthState newAuthState =
-        AuthState.builder().id(userId).userId(userId).failedLoginAttempts(0).build();
+        AuthState.builder().id(userId).userId(userId).build();
     dbService.insert(Database.AUTH_STATE, newAuthState);
 
     AuthState created = getAuthStateForUserId(userId);

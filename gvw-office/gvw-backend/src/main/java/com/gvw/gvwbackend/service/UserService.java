@@ -426,6 +426,21 @@ public class UserService {
     return email == null ? "" : email;
   }
 
+  public User resolveEmailToUser(String email, ErrorAction action) {
+    if (email == null || email.isBlank()) {
+      log.debug("Resolving email to user failed: no email provided");
+      throw new IllegalArgumentException("No email provided");
+    }
+
+    Map<String, Object> query = Map.of("selector", Map.of("email", email), "limit", 1);
+    List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
+    if (users == null || users.isEmpty()) {
+      throw new NotFoundException(String.valueOf(ErrorDomain.USER.createCode(action, 404)));
+    }
+
+    return users.getFirst();
+  }
+
   /**
    * Retrieves a user by their linked member identifier.
    *

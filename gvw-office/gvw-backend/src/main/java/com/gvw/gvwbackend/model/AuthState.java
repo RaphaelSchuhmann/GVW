@@ -21,8 +21,12 @@ public class AuthState {
   private String rev;
 
   private String userId;
-  private Integer failedLoginAttempts;
+
+  @Builder.Default  private Integer failedLoginAttempts = 0;
   private Instant lockUntil;
+
+  @Builder.Default private Integer passwordResetAttempts = 0;
+  private Instant passwordResetWindowStart;
 
   @Builder.Default
   @JsonProperty("doc_type")

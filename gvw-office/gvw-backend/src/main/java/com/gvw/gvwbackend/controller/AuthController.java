@@ -1,6 +1,7 @@
 package com.gvw.gvwbackend.controller;
 
 import com.gvw.gvwbackend.dto.request.LoginRequestDTO;
+import com.gvw.gvwbackend.dto.request.TriggerPasswordResetRequestDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
 import com.gvw.gvwbackend.exception.ErrorAction;
 import com.gvw.gvwbackend.exception.ErrorDomain;
@@ -38,5 +39,11 @@ public class AuthController {
   @ResponseStatus(HttpStatus.OK)
   public void logout(@RequestAttribute("userId") String userId) {
     authService.logout(userId);
+  }
+
+  @PostMapping("/trigger/reset")
+  @ResponseStatus(HttpStatus.OK)
+  public void triggerPasswordReset(@Valid @RequestBody TriggerPasswordResetRequestDTO request) {
+    authService.triggerPasswordReset(request);
   }
 }

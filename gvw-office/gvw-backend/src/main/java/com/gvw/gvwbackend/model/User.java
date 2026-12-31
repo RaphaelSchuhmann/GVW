@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 
+import java.time.Instant;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -30,6 +32,9 @@ public class User {
   private Boolean userActive;
 
   @Builder.Default private Integer tokenVersion = 0;
+
+  private String passwordResetToken;
+  private Instant passwordResetExpiresAt;
 
   @Builder.Default private final String type = "user";
 
