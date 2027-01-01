@@ -28,6 +28,7 @@ export function normalizeResponse(response) {
     if (response.status === 401) return { ok: false, errorType: "UNAUTHORIZED", status: 401, message: errorCode };
     if (response.status === 404) return { ok: false, errorType: "NOTFOUND", status: 404, message: errorCode };
     if (response.status === 409) return { ok: false, errorType: "CONFLICT", status: 409, message: errorCode };
+    if (response.status === 410) return { ok: false, errorType: "EXPIRED", status: 410, message: errorCode };
     if (response.status === 429) return { ok: false, errorType: "RATE_LIMIT", status: 429, message: errorCode };
     if (response.status === 500) return { ok: false, errorType: "SERVER", status: response.status, message: errorCode };
     if (response.status === 502) return { ok: false, errorType: "REQUIRED_SERVICE_UNAVAILABLE", status: response.status, message: errorCode };

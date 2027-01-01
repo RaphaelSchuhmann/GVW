@@ -3,15 +3,21 @@ package com.gvw.gvwbackend.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.gvw.gvwbackend.dto.request.ChangePasswordRequestDTO;
 import com.gvw.gvwbackend.dto.request.LoginRequestDTO;
+import com.gvw.gvwbackend.dto.request.TriggerPasswordResetRequestDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
 import com.gvw.gvwbackend.exception.BadRequestException;
+import com.gvw.gvwbackend.exception.ErrorAction;
+import com.gvw.gvwbackend.exception.ExpiredException;
 import com.gvw.gvwbackend.exception.InvalidCredentialsException;
+import com.gvw.gvwbackend.exception.NotFoundException;
 import com.gvw.gvwbackend.exception.TooManyRequestsException;
 import com.gvw.gvwbackend.model.AuthState;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.helper.Database;
+import com.gvw.gvwbackend.util.HashUtil;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +39,12 @@ class AuthServiceTest {
   @Mock private JwtService jwtService;
 
   @Mock private AuthenticationCacheService authenticationCacheService;
+
+  @Mock private UserService userService;
+
+  @Mock private HashUtil hashUtil;
+
+  @Mock private MailService mailService;
 
   @InjectMocks private AuthService authService;
 
@@ -81,6 +93,23 @@ class AuthServiceTest {
         .thenReturn(List.of());
 
     assertThrows(InvalidCredentialsException.class, () -> authService.login(request));
+  }
+
+  @Test
+  void login_UserWithoutPassword_ThrowsInvalidCredentials() {
+    user.setPassword(null);
+    LoginRequestDTO request = new LoginRequestDTO("test@example.com", "password");
+    AuthState authState =
+        AuthState.builder().id("auth-1").userId("user-1").failedLoginAttempts(0).build();
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("email", "test@example.com", "userActive", true), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+    when(dbService.findById(Database.AUTH_STATE, "user-1", AuthState.class)).thenReturn(authState);
+
+    assertThrows(InvalidCredentialsException.class, () -> authService.login(request));
+    verify(passwordEncoder, never()).matches(anyString(), anyString());
   }
 
   @Test
@@ -197,20 +226,145 @@ class AuthServiceTest {
   }
 
   @Test
-  void generatePassword_Success() {
-    String password = AuthService.generatePassword(3, 2);
+  void triggerPasswordReset_Success() {
+    TriggerPasswordResetRequestDTO request = new TriggerPasswordResetRequestDTO("test@example.com");
+    AuthState authState =
+        AuthState.builder().id("user-1").userId("user-1").passwordResetAttempts(0).build();
+    when(userService.resolveEmailToUser("test@example.com", ErrorAction.AUTH)).thenReturn(user);
+    when(dbService.findById(Database.AUTH_STATE, "user-1", AuthState.class)).thenReturn(authState);
+    when(hashUtil.createHash(anyString())).thenReturn("token-hash");
 
-    assertNotNull(password);
-    assertFalse(password.isEmpty());
+    authService.triggerPasswordReset(request);
+
+    assertEquals(1, authState.getPasswordResetAttempts());
+    assertNotNull(authState.getPasswordResetWindowStart());
+    assertEquals("token-hash", user.getPasswordResetToken());
+    assertNotNull(user.getPasswordResetExpiresAt());
+    verify(dbService).update(Database.AUTH_STATE, "user-1", authState);
+    verify(dbService).update(Database.USERS, "user-1", user);
+    verify(mailService)
+        .sendMail(eq("test@example.com"), anyString(), eq("mail/resetPassword"), anyMap());
   }
 
   @Test
-  void generatePassword_TooManyWords_ThrowsIndexOutOfBounds() {
-    assertThrows(IndexOutOfBoundsException.class, () -> AuthService.generatePassword(10000, 2));
+  void triggerPasswordReset_UserNotFound_ThrowsInvalidCredentials() {
+    TriggerPasswordResetRequestDTO request =
+        new TriggerPasswordResetRequestDTO("unknown@example.com");
+    when(userService.resolveEmailToUser("unknown@example.com", ErrorAction.AUTH))
+        .thenThrow(new NotFoundException("404"));
+
+    assertThrows(
+        InvalidCredentialsException.class, () -> authService.triggerPasswordReset(request));
+    verify(mailService, never()).sendMail(anyString(), anyString(), anyString(), anyMap());
   }
 
   @Test
-  void generatePassword_TooManyNumbers_ThrowsIndexOutOfBounds() {
-    assertThrows(IndexOutOfBoundsException.class, () -> AuthService.generatePassword(3, 20));
+  void triggerPasswordReset_TooManyAttempts_ThrowsTooManyRequests() {
+    TriggerPasswordResetRequestDTO request = new TriggerPasswordResetRequestDTO("test@example.com");
+    AuthState authState =
+        AuthState.builder()
+            .id("user-1")
+            .userId("user-1")
+            .passwordResetAttempts(3)
+            .passwordResetWindowStart(Instant.now())
+            .build();
+    when(userService.resolveEmailToUser("test@example.com", ErrorAction.AUTH)).thenReturn(user);
+    when(dbService.findById(Database.AUTH_STATE, "user-1", AuthState.class)).thenReturn(authState);
+
+    assertThrows(TooManyRequestsException.class, () -> authService.triggerPasswordReset(request));
+    verify(mailService, never()).sendMail(anyString(), anyString(), anyString(), anyMap());
+  }
+
+  @Test
+  void changePassword_Success() {
+    ChangePasswordRequestDTO request = new ChangePasswordRequestDTO("raw-token", "newPassword123");
+    AuthState authState =
+        AuthState.builder()
+            .id("user-1")
+            .userId("user-1")
+            .failedLoginAttempts(2)
+            .lockUntil(Instant.now().plusSeconds(600))
+            .passwordResetAttempts(1)
+            .passwordResetWindowStart(Instant.now())
+            .build();
+    user.setPasswordResetToken("token-hash");
+    user.setPasswordResetExpiresAt(Instant.now().plusSeconds(600));
+    user.setUserActive(true);
+
+    when(hashUtil.createHash("raw-token")).thenReturn("token-hash");
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("passwordResetToken", "token-hash"), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+    when(passwordEncoder.encode("newPassword123")).thenReturn("encoded-new");
+    when(dbService.findById(Database.AUTH_STATE, "user-1", AuthState.class)).thenReturn(authState);
+
+    authService.changePassword(request);
+
+    assertNull(user.getPasswordResetToken());
+    assertNull(user.getPasswordResetExpiresAt());
+    assertEquals("encoded-new", user.getPassword());
+    assertEquals(1, user.getTokenVersion());
+    verify(dbService).update(Database.USERS, "user-1", user);
+    verify(authenticationCacheService).updateCachedVersion("user-1", user);
+    assertEquals(0, authState.getFailedLoginAttempts());
+    assertNull(authState.getLockUntil());
+    assertEquals(0, authState.getPasswordResetAttempts());
+    assertNull(authState.getPasswordResetWindowStart());
+    verify(dbService).update(Database.AUTH_STATE, "user-1", authState);
+  }
+
+  @Test
+  void changePassword_UnknownToken_ThrowsNotFound() {
+    ChangePasswordRequestDTO request = new ChangePasswordRequestDTO("raw-token", "newPassword123");
+    when(hashUtil.createHash("raw-token")).thenReturn("token-hash");
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("passwordResetToken", "token-hash"), "limit", 1),
+            User.class))
+        .thenReturn(List.of());
+
+    assertThrows(NotFoundException.class, () -> authService.changePassword(request));
+  }
+
+  @Test
+  void changePassword_ExpiredToken_ThrowsExpired() {
+    ChangePasswordRequestDTO request = new ChangePasswordRequestDTO("raw-token", "newPassword123");
+    user.setPasswordResetToken("token-hash");
+    user.setPasswordResetExpiresAt(Instant.now().minusSeconds(60));
+
+    when(hashUtil.createHash("raw-token")).thenReturn("token-hash");
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("passwordResetToken", "token-hash"), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+
+    assertThrows(ExpiredException.class, () -> authService.changePassword(request));
+  }
+
+  @Test
+  void changePassword_InactiveUser_ThrowsExpired() {
+    ChangePasswordRequestDTO request = new ChangePasswordRequestDTO("raw-token", "newPassword123");
+    user.setPasswordResetToken("token-hash");
+    user.setPasswordResetExpiresAt(Instant.now().plusSeconds(600));
+    user.setUserActive(false);
+
+    when(hashUtil.createHash("raw-token")).thenReturn("token-hash");
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("passwordResetToken", "token-hash"), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+
+    assertThrows(ExpiredException.class, () -> authService.changePassword(request));
+  }
+
+  @Test
+  void changePassword_ShortPassword_ThrowsBadRequest() {
+    ChangePasswordRequestDTO request = new ChangePasswordRequestDTO("raw-token", "short");
+
+    assertThrows(BadRequestException.class, () -> authService.changePassword(request));
   }
 }

@@ -18,7 +18,7 @@ public enum ErrorResource {
   LIBRARY_CATEGORY(3),
   TEXT_EDITOR_CONTENT(4),
   MIGRATION(5),
-  PASSWORD_RESET(6);
+  PASSWORD(6);
 
   private final int id;
 

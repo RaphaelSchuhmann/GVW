@@ -1,5 +1,6 @@
 package com.gvw.gvwbackend.service;
 
+import com.gvw.gvwbackend.dto.request.ChangePasswordRequestDTO;
 import com.gvw.gvwbackend.dto.request.LoginRequestDTO;
 import com.gvw.gvwbackend.dto.request.TriggerPasswordResetRequestDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
@@ -7,21 +8,12 @@ import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.model.AuthState;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.helper.Database;
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
+import com.gvw.gvwbackend.util.HashUtil;
+import com.gvw.gvwbackend.util.TokenUtils;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
-
-import com.gvw.gvwbackend.util.HashUtil;
-import com.gvw.gvwbackend.util.TokenUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -52,8 +44,6 @@ public class AuthService {
   private final UserService userService;
   private final HashUtil hashUtil;
   private final MailService mailService;
-  private static final SecureRandom random = new SecureRandom();
-  private static final List<String> words = loadWords();
   private static final int MAX_PASSWORD_RESET_ATTEMPTS = 3;
   private static final Duration PASSWORD_RESET_WINDOW = Duration.ofDays(1);
 
@@ -127,6 +117,12 @@ public class AuthService {
       userAuthState = createNewAuthStateForUserId(user.getId());
     }
 
+    // Users who have not set a password yet (e.g. new accounts) cannot log in
+    if (user.getPassword() == null || user.getPassword().isBlank()) {
+      throw new InvalidCredentialsException(
+          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 401)));
+    }
+
     if (!passwordEncoder.matches(requestDTO.password(), user.getPassword())) {
       int failedAttempts = Optional.ofNullable(userAuthState.getFailedLoginAttempts()).orElse(0);
 
@@ -165,10 +161,12 @@ public class AuthService {
    * Retrieves user information required for automatic login.
    *
    * <p>This does not authenticate a user or create a token. It only validates that the user still
-   * exists and returns account state information required by the frontend.
+   * exists and is active, and returns the email address required by the frontend.
    *
    * @param id internal user identifier
-   * @return user information required for automatic login handling
+   * @return email address of the user
+   * @throws InvalidCredentialsException if the identifier is invalid, the user does not exist, or
+   *     the account is inactive
    */
   public String autoLogin(String id) {
     if (id == null || id.isBlank()) {
@@ -213,8 +211,31 @@ public class AuthService {
     authenticationCacheService.updateCachedVersion(user.getId(), user);
   }
 
+  /**
+   * Triggers a password reset for the user with the given email address.
+   *
+   * <p>Generates a random reset token, stores only its hash on the user with a 10-minute expiry,
+   * and emails a link that allows setting a new password. Unknown email addresses are answered with
+   * the same error as known ones to avoid revealing whether an account exists.
+   *
+   * <p>Reset requests are rate limited to {@code MAX_PASSWORD_RESET_ATTEMPTS} per {@code
+   * PASSWORD_RESET_WINDOW} window, tracked in the user's {@link AuthState}.
+   *
+   * @param request contains the email address to reset the password for
+   * @throws InvalidCredentialsException if no user exists for the email (also used to hide account
+   *     existence)
+   * @throws TooManyRequestsException if the reset attempt limit for the current window is exceeded
+   */
   public void triggerPasswordReset(TriggerPasswordResetRequestDTO request) {
-    User user = userService.resolveEmailToUser(request.email(), ErrorAction.AUTH);
+    User user;
+    try {
+      user = userService.resolveEmailToUser(request.email(), ErrorAction.AUTH);
+    } catch (Exception ex) {
+      // Note that this is to hide whether the user actually exists
+      throw new InvalidCredentialsException(
+          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 401)));
+    }
+
     AuthState userAuthState = getAuthStateForUserId(user.getId());
 
     if (userAuthState == null) {
@@ -236,8 +257,7 @@ public class AuthService {
       Instant retryAfter = windowStart.plus(PASSWORD_RESET_WINDOW);
       dbService.update(Database.AUTH_STATE, userAuthState.getId(), userAuthState);
       throw new TooManyRequestsException(
-          String.valueOf(
-              ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 429, ErrorResource.PASSWORD_RESET)),
+          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 429)),
           retryAfter.toEpochMilli());
     }
 
@@ -252,91 +272,91 @@ public class AuthService {
 
     dbService.update(Database.USERS, user.getId(), user);
 
-    // TODO: Replace url with live system url
-    String url = String.format("http://localhost:5173/#/new-password?token=%s&newAccount=false", token);
+    String url =
+        String.format("https://office.weppersdorf.de/#/new-password?token=%s&newAccount=false", token);
 
     log.debug("Sending password reset email");
 
     mailService.sendMail(
-            user.getEmail(),
-            "GVW-Office: Passwort zurücksetzen",
-            "mail/resetPassword",
-            Map.of("url", url));
+        user.getEmail(),
+        "GVW-Office: Passwort zurücksetzen",
+        "mail/resetPassword",
+        Map.of("url", url));
 
     log.debug("Password reset email sent successfully");
   }
 
   /**
-   * Generates a temporary human-readable password.
+   * Sets a new password using a password reset token.
    *
-   * <p>The generated password consists of randomly selected words combined with random digits.
-   * Words are capitalized and all generated parts are shuffled before being combined.
+   * <p>The token is looked up by its hash, must be unexpired, and the account must be active. On
+   * success the reset token is cleared, the new password is encoded and stored, all previously
+   * issued JWTs are invalidated via the token version, and the user's auth state (failed login
+   * attempts, lock, and reset counters) is reset.
    *
-   * <p>This method uses {@link java.security.SecureRandom} to avoid predictable password
-   * generation.
-   *
-   * @param wordCount number of random words to include
-   * @param numberCount number of random digits to include
-   * @return generated temporary password
+   * @param request contains the reset token and the new password
+   * @throws BadRequestException if the password is missing or shorter than 8 characters
+   * @throws NotFoundException if no user matches the reset token
+   * @throws ExpiredException if the token is expired, has no expiry, or the account is inactive
    */
-  public static String generatePassword(int wordCount, int numberCount) {
-    if (wordCount > words.size() || numberCount > 10)
-      throw new IndexOutOfBoundsException("Invalid word or number count");
-
-    List<String> shuffledWords = new ArrayList<>(words);
-    Collections.shuffle(shuffledWords, random);
-
-    List<String> combined = new ArrayList<>();
-
-    for (int i = 0; i < wordCount; i++) {
-      String word = shuffledWords.get(i);
-      String capitalizedWord = word.substring(0, 1).toUpperCase() + word.substring(1);
-      combined.add(capitalizedWord);
+  public void changePassword(ChangePasswordRequestDTO request) {
+    String password = request.password();
+    if (password == null || password.isBlank() || password.length() < 8) {
+      throw new BadRequestException(
+          String.valueOf(
+              ErrorDomain.AUTH.createCode(ErrorAction.UPDATE, 400, ErrorResource.PASSWORD)));
     }
 
-    List<String> digits =
-        IntStream.range(0, 10)
-            .mapToObj(String::valueOf)
-            .collect(Collectors.toCollection(ArrayList::new));
+    String tokenHash = hashUtil.createHash(request.resetToken());
 
-    Collections.shuffle(digits, random);
+    Map<String, Object> query =
+        Map.of("selector", Map.of("passwordResetToken", tokenHash), "limit", 1);
+    List<User> users = dbService.findByQuery(Database.USERS, query, User.class);
 
-    for (int i = 0; i < numberCount; i++) {
-      combined.add(digits.get(i));
+    if (users == null || users.isEmpty()) {
+      // Use user domain here for accurate frontend error
+      throw new NotFoundException(
+          String.valueOf(ErrorDomain.USER.createCode(ErrorAction.UPDATE, 404)));
     }
 
-    Collections.shuffle(combined, random);
+    User user = users.getFirst();
 
-    StringBuilder result = new StringBuilder();
-    for (String s : combined) {
-      result.append(s);
+    Instant now = Instant.now();
+    Instant expiresAt = user.getPasswordResetExpiresAt();
+    if (expiresAt == null
+        || !now.isBefore(expiresAt)
+        || !Boolean.TRUE.equals(user.getUserActive())) {
+      throw new ExpiredException(
+          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.UPDATE, 410)));
     }
 
-    return result.toString();
-  }
+    user.setPasswordResetExpiresAt(null);
+    user.setPasswordResetToken(null);
+    user.setPassword(passwordEncoder.encode(password));
+    user.incrementTokenVersion();
 
-  private static List<String> loadWords() {
-    try (InputStream input =
-        AuthService.class.getClassLoader().getResourceAsStream("tempPassword-words.txt")) {
+    dbService.update(Database.USERS, user.getId(), user);
+    authenticationCacheService.updateCachedVersion(user.getId(), user);
 
-      if (input == null) {
-        throw new IllegalStateException("tempPassword-words.txt could not be found");
-      }
-
-      try (BufferedReader reader =
-          new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
-
-        return reader.lines().map(String::trim).filter(line -> !line.isEmpty()).toList();
-      }
-
-    } catch (IOException e) {
-      throw new IllegalStateException("Failed to load password word list", e);
+    AuthState userAuthState = getAuthStateForUserId(user.getId());
+    if (userAuthState != null) {
+      userAuthState.setFailedLoginAttempts(0);
+      userAuthState.setLockUntil(null);
+      userAuthState.setPasswordResetAttempts(0);
+      userAuthState.setPasswordResetWindowStart(null);
+      dbService.update(Database.AUTH_STATE, userAuthState.getId(), userAuthState);
     }
   }
 
+  /**
+   * Creates and persists a new {@link AuthState} document for the given user.
+   *
+   * @param userId identifier of the user the auth state belongs to
+   * @return the newly created auth state
+   * @throws RuntimeException if the created state cannot be retrieved afterwards
+   */
   private AuthState createNewAuthStateForUserId(String userId) {
-    AuthState newAuthState =
-        AuthState.builder().id(userId).userId(userId).build();
+    AuthState newAuthState = AuthState.builder().id(userId).userId(userId).build();
     dbService.insert(Database.AUTH_STATE, newAuthState);
 
     AuthState created = getAuthStateForUserId(userId);
@@ -349,6 +369,12 @@ public class AuthService {
     return created;
   }
 
+  /**
+   * Loads the {@link AuthState} document for the given user.
+   *
+   * @param userId identifier of the user
+   * @return the auth state, or {@code null} if none exists yet
+   */
   private AuthState getAuthStateForUserId(String userId) {
     try {
       return dbService.findById(Database.AUTH_STATE, userId, AuthState.class);

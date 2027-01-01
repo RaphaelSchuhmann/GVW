@@ -4,6 +4,7 @@
 
     import Login from "./pages/Login/LoginPage.svelte";
     import TriggerPasswordReset from "./pages/TriggerPasswordReset/TriggerPasswordResetPage.svelte";
+    import NewPassword from "./pages/NewPassword/NewPasswordPage.svelte";
     import Dashboard from "./pages/Dashboard/DashboardPage.svelte";
     import Members from "./pages/Members/MembersPage.svelte";
     import MemberDetails from "./pages/MemberDetails/MemberDetailsPage.svelte";
@@ -22,15 +23,19 @@
     import HelpCenter from "./pages/HelpCenter/HelpCenterPage.svelte";
     import NotFound from "./pages/NotFound/NotFoundPage.svelte";
 
+    import DowntimeModal from "./components/Modals/DowntimeModal.svelte";
+
     import { user } from "./stores/user.svelte";
     import { getValue } from "./services/store";
     import { ensureUserData } from "./services/userService.svelte";
     import { initFontLoader } from "./stores/appLoading.svelte.js";
-    import DowntimeModal from "./components/Modals/DowntimeModal.svelte";
+    import { initSettingsSync } from "./services/appSettingsSyncService.svelte.js";
+    import { initSSE } from "./services/sse-handler.js";
 
     const routes = {
         "/": Login,
         "/reset/password": TriggerPasswordReset,
+        "/new-password": NewPassword,
         "/dashboard": Dashboard,
         "/members": Members,
         "/members/details": MemberDetails,
@@ -52,9 +57,14 @@
 
     $effect(() => {
         initFontLoader();
+        initSettingsSync();
 
         if (!user.loaded && getValue("authToken")) {
             ensureUserData();
+        }
+
+        if (user.loaded) {
+            initSSE();
         }
     });
 </script>

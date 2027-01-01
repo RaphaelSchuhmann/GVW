@@ -14,7 +14,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 // =================================================
@@ -30,25 +29,30 @@ import org.springframework.stereotype.Service;
  * returned only when generated.
  *
  * <p>Using an emergency token invalidates the previous token by generating a replacement token and
- * resets all administrator passwords.
+ * sends password reset links to all administrator accounts.
  */
 @Slf4j
 @Service
 public class EPWRService {
   private final DbService dbService;
-  private final PasswordEncoder passwordEncoder;
   private final MailService mailService;
   private final HashUtil hashUtil;
+  private final UserService userService;
 
+  /**
+   * Creates a new emergency password reset service instance.
+   *
+   * @param dbService service used for database operations
+   * @param mailService service used for admin notification emails
+   * @param hashUtil utility used for hashing emergency tokens
+   * @param userService service used to send password reset links to administrators
+   */
   public EPWRService(
-      DbService dbService,
-      PasswordEncoder passwordEncoder,
-      MailService mailService,
-      HashUtil hashUtil) {
+      DbService dbService, MailService mailService, HashUtil hashUtil, UserService userService) {
     this.dbService = dbService;
-    this.passwordEncoder = passwordEncoder;
     this.mailService = mailService;
     this.hashUtil = hashUtil;
+    this.userService = userService;
   }
 
   /**
@@ -106,7 +110,7 @@ public class EPWRService {
    * Uses an emergency token to restore administrator access.
    *
    * <p>The provided token is validated and immediately replaced with a new one to prevent reuse.
-   * All administrator passwords are reset and temporary passwords are sent via email.
+   * Password reset links are sent to all administrator accounts.
    *
    * <p>If multiple requests attempt to use the same token concurrently, only the first successful
    * update is accepted.
@@ -179,28 +183,19 @@ public class EPWRService {
   /**
    * Resets passwords for all administrator accounts.
    *
-   * <p>Each administrator receives a newly generated temporary password and is forced to change it
-   * on the next login.
+   * <p>Each administrator receives a password reset link via email and can set a new password
+   * through it.
    *
-   * @param admins administrators whose passwords should be reset
+   * @param admins administrators who should receive a reset link
    */
   private void processAdminPasswordResets(List<User> admins) {
     for (User admin : admins) {
-      String tempPw = AuthService.generatePassword(3, 2);
-      admin.setPassword(passwordEncoder.encode(tempPw));
-
       try {
-        dbService.insert(Database.USERS, admin);
+        userService.resetPasswordUsingId(admin.getId());
       } catch (Exception e) {
-        log.error("Failed to update admin password");
-        throw new RuntimeException("Failed to update admin password");
+        log.error("Failed to send password reset link to admin {}", admin.getId(), e);
+        throw new RuntimeException("Failed to reset admin password", e);
       }
-
-      mailService.sendMail(
-          admin.getEmail(),
-          "GVW-Office: Passwort zurückgesetzt",
-          "mail/resetPassword",
-          Map.of("tempPassword", tempPw));
     }
   }
 

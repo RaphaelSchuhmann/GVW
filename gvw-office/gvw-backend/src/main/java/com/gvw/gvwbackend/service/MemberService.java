@@ -37,8 +37,8 @@ import org.thymeleaf.context.Context;
  * data synchronized.
  *
  * <p>Uses {@link DbService} for persistence, {@link MemberMapper} for DTO mapping, {@link
- * MailService} for account notifications, and {@link SseService} for broadcasting real-time
- * updates.
+ * UserService} for linked account operations such as password resets, and {@link SseService} for
+ * broadcasting real-time updates.
  */
 @Slf4j
 @Service
@@ -83,6 +83,7 @@ public class MemberService {
    * @param userService service used for linked user account operations
    * @param pdfGenerator generator used for PDF exports
    * @param templateEngine template engine used for PDF HTML rendering
+   * @param authenticationCacheService service used for keeping cached token versions in sync
    */
   public MemberService(
       DbService dbService,
@@ -160,11 +161,9 @@ public class MemberService {
   /**
    * Creates a new member and the associated user account.
    *
-   * <p>Creates the member record, generates a linked user account with a temporary password, sends
-   * the credentials via email, and broadcasts a member refresh event.
-   *
-   * <p>If user creation fails after the member has been created, the created member is removed to
-   * prevent orphaned records.
+   * <p>Creates the member record and a linked user account via {@link UserService}. Active users
+   * receive a password setup link via email. If user creation fails after the member has been
+   * created, the created member and user are removed to prevent orphaned records.
    *
    * @param request member creation data
    * @throws ConflictException if a user with the provided email already exists
@@ -279,11 +278,17 @@ public class MemberService {
   /**
    * Updates member information and the associated user account.
    *
-   * <p>Updates both records to keep member data and authentication data synchronized. After a
-   * successful update, a member refresh event is broadcast.
+   * <p>Updates both records to keep member data and authentication data synchronized. The member
+   * status is mirrored onto the user's {@code userActive} flag, so inactive members cannot log in.
+   * A role change invalidates all previously issued JWTs of the user. When the status changes to
+   * {@code active}, a password reset link is sent to the user.
+   *
+   * <p>If the linked user update fails after the member was persisted, the member update is rolled
+   * back.
    *
    * @param request updated member information
-   * @return list containing the new revisions of the member and user records
+   * @return list containing the new revisions of the member and user records, in that order
+   * @throws BadRequestException if the member is married but no wedding date is provided
    * @throws NotFoundException if the member or linked user does not exist
    */
   public List<String> updateMember(UpdateMemberRequestDTO request) {
@@ -351,14 +356,16 @@ public class MemberService {
   /**
    * Toggles the active state of a member.
    *
-   * <p>Switches the member status between {@code active} and {@code inactive} and broadcasts a
-   * member refresh event after updating.
+   * <p>Switches the member status between {@code active} and {@code inactive} and mirrors the state
+   * onto the linked user's {@code userActive} flag, so deactivated members can no longer log in.
+   * The cached token version is updated when the active state changes. If the linked user update
+   * fails after the member was persisted, the member update is rolled back.
    *
    * @param id identifier of the member
    * @param _rev current database revision of the member
-   * @return new database revision of the updated member
+   * @return list containing the new revisions of the member and user records, in that order
    * @throws BadRequestException if the identifier is invalid
-   * @throws NotFoundException if the member does not exist
+   * @throws NotFoundException if the member or linked user does not exist
    */
   public List<String> updateMemberStatus(String id, String _rev) {
     if (id == null || id.isBlank()) {
@@ -375,9 +382,9 @@ public class MemberService {
     member.setStatus(
         member.getStatus() == MemberStatus.ACTIVE ? MemberStatus.INACTIVE : MemberStatus.ACTIVE);
 
-    boolean newUserActive = member.getStatus() == MemberStatus.ACTIVE;
-    boolean userActiveChanged = !Objects.equals(user.getUserActive(), newUserActive);
-    user.setUserActive(newUserActive);
+    boolean userActive = member.getStatus() == MemberStatus.ACTIVE;
+    boolean userActiveChanged = !Objects.equals(user.getUserActive(), userActive);
+    user.setUserActive(userActive);
 
     String memberRev = dbService.update(Database.MEMBERS, member.getId(), member);
 
@@ -391,10 +398,6 @@ public class MemberService {
       log.error("Linked user update failed, attempting to roll back member update", ex);
       rollbackMemberUpdate(originalMember, memberRev);
       throw ex;
-    }
-
-    if (member.getStatus() == MemberStatus.ACTIVE) {
-      userService.resetPasswordUsingMemberId(id);
     }
 
     sseService.sendRefresh("MEMBERS");

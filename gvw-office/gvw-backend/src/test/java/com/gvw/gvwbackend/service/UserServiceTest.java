@@ -15,6 +15,7 @@ import com.gvw.gvwbackend.model.Member;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.helper.Database;
+import com.gvw.gvwbackend.util.HashUtil;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,14 +25,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
 
   @Mock private DbService dbService;
-
-  @Mock private PasswordEncoder passwordEncoder;
 
   @Mock private MailService mailService;
 
@@ -40,6 +38,8 @@ class UserServiceTest {
   @Mock private UserMapper userMapper;
 
   @Mock private AuthenticationCacheService authenticationCacheService;
+
+  @Mock private HashUtil hashUtil;
 
   @InjectMocks private UserService userService;
 
@@ -203,7 +203,6 @@ class UserServiceTest {
   @Test
   void resetPasswordUsingId_Success() {
     when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
-    when(passwordEncoder.encode(anyString())).thenReturn("new-encoded-password");
     when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
 
     String result = userService.resetPasswordUsingId("user-1");
@@ -231,7 +230,6 @@ class UserServiceTest {
             Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
             User.class))
         .thenReturn(List.of(user));
-    when(passwordEncoder.encode(anyString())).thenReturn("new-encoded-password");
     when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
 
     String result = userService.resetPasswordUsingMemberId("member-1");
@@ -388,5 +386,76 @@ class UserServiceTest {
     assertThrows(
         NotFoundException.class,
         () -> userService.getUserById("non-existent", ErrorAction.READ_ONE));
+  }
+
+  @Test
+  void resolveEmailToUser_Success() {
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("email", "test@example.com"), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+
+    User result = userService.resolveEmailToUser("test@example.com", ErrorAction.AUTH);
+
+    assertEquals("user-1", result.getId());
+  }
+
+  @Test
+  void resolveEmailToUser_BlankEmail_ThrowsIllegalArgumentException() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> userService.resolveEmailToUser(" ", ErrorAction.AUTH));
+  }
+
+  @Test
+  void resolveEmailToUser_NotFound_ThrowsNotFound() {
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("email", "unknown@example.com"), "limit", 1),
+            User.class))
+        .thenReturn(List.of());
+
+    assertThrows(
+        NotFoundException.class,
+        () -> userService.resolveEmailToUser("unknown@example.com", ErrorAction.AUTH));
+  }
+
+  @Test
+  void addLinkedUser_Inactive_DoesNotSendEmail() {
+    AddMemberRequestDTO memberRequest =
+        new AddMemberRequestDTO(
+            "Jane",
+            "Doe",
+            "jane@example.com",
+            "987654321",
+            "456 Avenue",
+            "Alto",
+            "inactive",
+            "MEMBER",
+            "1995-01-01",
+            "2021-01-01",
+            false,
+            "");
+    when(dbService.findByQuery(
+            Database.USERS, Map.of("selector", Map.of("email", "jane@example.com")), User.class))
+        .thenReturn(List.of());
+
+    userService.addLinkedUser(memberRequest, "member-1");
+
+    verify(dbService).insert(eq(Database.USERS), any(User.class));
+    verify(mailService, never()).sendMail(anyString(), anyString(), anyString(), anyMap());
+    verify(sseService).sendRefresh("USER");
+  }
+
+  @Test
+  void resetPasswordUsingMemberId_NotFound_ThrowsNotFound() {
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "missing"), "limit", 1),
+            User.class))
+        .thenReturn(List.of());
+
+    assertThrows(NotFoundException.class, () -> userService.resetPasswordUsingMemberId("missing"));
   }
 }

@@ -22,7 +22,7 @@ public class AuthState {
 
   private String userId;
 
-  @Builder.Default  private Integer failedLoginAttempts = 0;
+  @Builder.Default private Integer failedLoginAttempts = 0;
   private Instant lockUntil;
 
   @Builder.Default private Integer passwordResetAttempts = 0;

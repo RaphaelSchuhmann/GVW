@@ -80,8 +80,52 @@ export async function apiLogout() {
     return { resp, body };
 }
 
+/**
+ * Triggers a password reset email for the given address.
+ *
+ * Sends a POST request to the `/auth/trigger/reset` endpoint without an
+ * Authorization header.
+ *
+ * @param {string} email - The email address to send the reset link to.
+ * @returns {Promise<{ resp: Response | null, body: any | null }>}
+ * An object containing the raw fetch Response (`resp`) and the parsed
+ * JSON response body (`body`). Returns `{ resp: null, body: null }`
+ * if the request fails before a response is received.
+ *
+ * @example
+ * const { resp } = await apiTriggerPasswordReset("user@example.com");
+ * if (resp?.ok) {
+ *   console.log("Reset link sent");
+ * }
+ */
 export async function apiTriggerPasswordReset(email) {
-    const resp = await httpPost(`${apiUrl}/auth/trigger/reset`, { email: email });
+    const resp = await httpPost(`${apiUrl}/auth/trigger/reset`, { email: email }, false);
+    if (!resp) return { resp: null, body: null };
+    const body = await parseBodySafe(resp);
+    return { resp, body };
+}
+
+/**
+ * Sets a new password using a reset token.
+ *
+ * Sends a POST request to the `/auth/change-password` endpoint with the
+ * reset token and new password in the request body.
+ *
+ * @param {string} password - The new password.
+ * @param {string} token - The reset token received via the password reset email.
+ * @returns {Promise<{ resp: Response | null, body: any | null }>}
+ * An object containing the raw fetch Response (`resp`) and the parsed
+ * JSON response body (`body`). Returns `{ resp: null, body: null }`
+ * if the request fails before a response is received.
+ *
+ * @example
+ * const { resp } = await apiChangePassword("newPassword123", "reset-token");
+ * if (resp?.ok) {
+ *   console.log("Password changed");
+ * }
+ */
+export async function apiChangePassword(password, token) {
+    const resp = await httpPost(`${apiUrl}/auth/change-password`, { resetToken: token, password: password });
     if (!resp) return { resp: null, body: null };
     const body = await parseBodySafe(resp);
     return { resp, body };

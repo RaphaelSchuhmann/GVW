@@ -24,6 +24,10 @@
   "dependencies": {
     "@coderline/alphatab": "^1.8.4",
     "@coderline/alphatab-vite": "^1.8.4",
+    "@zxcvbn-ts/core": "^4.3.0",
+    "@zxcvbn-ts/language-common": "^4.2.0",
+    "@zxcvbn-ts/language-de": "^4.1.2",
+    "@zxcvbn-ts/language-en": "^4.1.2",
     "dompurify": "^3.5.0",
     "event-source-polyfill": "^1.0.31",
     "fuse.js": "^7.1.0",

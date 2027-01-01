@@ -1,5 +1,6 @@
 package com.gvw.gvwbackend.controller;
 
+import com.gvw.gvwbackend.dto.request.ChangePasswordRequestDTO;
 import com.gvw.gvwbackend.dto.request.LoginRequestDTO;
 import com.gvw.gvwbackend.dto.request.TriggerPasswordResetRequestDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
@@ -45,5 +46,11 @@ public class AuthController {
   @ResponseStatus(HttpStatus.OK)
   public void triggerPasswordReset(@Valid @RequestBody TriggerPasswordResetRequestDTO request) {
     authService.triggerPasswordReset(request);
+  }
+
+  @PostMapping("/change-password")
+  @ResponseStatus(HttpStatus.OK)
+  public void changePassword(@Valid @RequestBody ChangePasswordRequestDTO request) {
+    authService.changePassword(request);
   }
 }

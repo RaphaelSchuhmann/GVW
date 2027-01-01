@@ -6,7 +6,6 @@ import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.helper.AuthCacheState;
 import com.gvw.gvwbackend.service.AuthenticationCacheService;
 import com.gvw.gvwbackend.service.JwtService;
-import com.gvw.gvwbackend.service.UserService;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -53,25 +52,22 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class AuthMiddleware extends OncePerRequestFilter {
   private final JwtService jwtService;
   private final AntPathMatcher pathMatcher = new AntPathMatcher();
-  private final UserService userService;
   private final AuthenticationCacheService authenticationCacheService;
 
   private final List<String> EXCLUDED_PATHS =
       List.of(
           "/auth/login",
+          "/auth/change-password",
+          "/auth/trigger/reset",
           "/dev/**",
           "/emergency/new",
           "/emergency/use",
           "/settings/get",
-          "/auth/changePw",
           "/internal/**");
 
   public AuthMiddleware(
-      JwtService jwtService,
-      UserService userService,
-      AuthenticationCacheService authenticationCacheService) {
+      JwtService jwtService, AuthenticationCacheService authenticationCacheService) {
     this.jwtService = jwtService;
-    this.userService = userService;
     this.authenticationCacheService = authenticationCacheService;
   }
 

@@ -11,13 +11,16 @@ import com.gvw.gvwbackend.model.Member;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.helper.Database;
+import com.gvw.gvwbackend.util.HashUtil;
+import com.gvw.gvwbackend.util.TokenUtils;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 
@@ -32,33 +35,34 @@ import org.springframework.web.client.HttpClientErrorException;
 @Service
 public class UserService {
   private final DbService dbService;
-  private final PasswordEncoder passwordEncoder;
   private final MailService mailService;
   private final SseService sseService;
   private final UserMapper userMapper;
+  private final HashUtil hashUtil;
   private final AuthenticationCacheService authenticationCacheService;
 
   /**
    * Creates a new user service instance.
    *
    * @param dbService service used for database operations
-   * @param passwordEncoder encoder used for securely storing user passwords
    * @param mailService service used for sending user-related emails
    * @param sseService service used for broadcasting user changes
    * @param userMapper mapper used for updating user entities from DTOs
+   * @param hashUtil utility used for hashing password reset tokens
+   * @param authenticationCacheService service used for keeping cached token versions in sync
    */
   public UserService(
       DbService dbService,
-      PasswordEncoder passwordEncoder,
       MailService mailService,
       SseService sseService,
       UserMapper userMapper,
+      HashUtil hashUtil,
       AuthenticationCacheService authenticationCacheService) {
     this.dbService = dbService;
-    this.passwordEncoder = passwordEncoder;
     this.mailService = mailService;
     this.sseService = sseService;
     this.userMapper = userMapper;
+    this.hashUtil = hashUtil;
     this.authenticationCacheService = authenticationCacheService;
   }
 
@@ -155,20 +159,28 @@ public class UserService {
   }
 
   /**
-   * Creates a new user account.
+   * Creates a new user account that is not linked to a member.
+   *
+   * <p>The account is created as active and receives a password setup link via email.
    *
    * @param request data required to create the user
+   * @throws ConflictException if another user already uses the requested email
    */
   public void addOrphanedUser(AddUserRequestDTO request) {
     log.debug("Adding new orphaned user");
-    addUser(request, null);
+    addUser(request, null, true);
   }
 
   /**
-   * Creates a new user account.
+   * Creates a new user account linked to an existing member.
    *
-   * @param originalRequest data required to create the user
-   * @param memberId the required memberId for the linked user
+   * <p>The member's name and status determine the user's display name and active state. Active
+   * users receive a password setup link via email; inactive users are created without one.
+   *
+   * @param originalRequest member data used to derive the user account
+   * @param memberId identifier of the member the user is linked to
+   * @throws IllegalArgumentException if {@code memberId} is null or blank
+   * @throws ConflictException if another user already uses the requested email
    */
   public void addLinkedUser(AddMemberRequestDTO originalRequest, String memberId) {
     if (memberId == null || memberId.isBlank()) {
@@ -183,20 +195,24 @@ public class UserService {
             originalRequest.phone(),
             originalRequest.address(),
             originalRequest.role());
-    addUser(request, memberId);
+
+    boolean isActive = originalRequest.status().equals("active");
+    addUser(request, memberId, isActive);
   }
 
   /**
-   * Creates a new user account.
+   * Creates and persists a new user account.
    *
-   * <p>Generates a temporary password, stores the user, sends the password via email, and
-   * broadcasts a user refresh event.
+   * <p>Generates a temporary password for inactive users. Active users additionally receive a
+   * password setup token (stored as a hash, valid for 20 minutes) and a corresponding email with a
+   * link to set their password. A user refresh event is broadcast after creation.
    *
-   * @param request data required to create an orphaned user
-   * @param memberId the required memberId for a linked user
+   * @param request data required to create the user
+   * @param memberId identifier of the linked member, or {@code null} for orphaned users
+   * @param isActive whether the user account should be created active
    * @throws ConflictException if another user already uses the requested email
    */
-  private void addUser(AddUserRequestDTO request, String memberId) {
+  private void addUser(AddUserRequestDTO request, String memberId, boolean isActive) {
     List<User> usersWithRequestMail =
         dbService.findByQuery(
             Database.USERS, Map.of("selector", Map.of("email", request.email())), User.class);
@@ -212,20 +228,32 @@ public class UserService {
       user.setMemberId(memberId);
     }
 
-    String temporaryPassword = AuthService.generatePassword(3, 2);
+    user.setUserActive(isActive);
 
-    user.setPassword(passwordEncoder.encode(temporaryPassword));
-    user.setUserActive(true);
+    String urlForActiveUser = "";
+
+    if (isActive) {
+      String token = TokenUtils.generateToken(32);
+      String tokenHash = hashUtil.createHash(token);
+
+      user.setPasswordResetToken(tokenHash);
+      user.setPasswordResetExpiresAt(Instant.now().plus(20, ChronoUnit.MINUTES));
+
+      urlForActiveUser =
+          String.format("https://office.weppersdorf.de/#/new-password?token=%s&newAccount=true", token);
+    }
 
     dbService.insert(Database.USERS, user);
 
-    log.debug("Sending new user email");
-    mailService.sendMail(
-        user.getEmail(),
-        "GVW-Office: Temporäres Password",
-        "mail/newUser",
-        Map.of("tempPassword", temporaryPassword));
-    log.debug("New user email sent successfully");
+    if (isActive) {
+      log.debug("Sending new user email");
+      mailService.sendMail(
+          user.getEmail(),
+          "GVW-Office: Benutzer angelegt",
+          "mail/newUser",
+          Map.of("url", urlForActiveUser));
+      log.debug("New user email sent successfully");
+    }
 
     sseService.sendRefresh("USER");
   }
@@ -233,8 +261,8 @@ public class UserService {
   /**
    * Resets a user's password using the user database identifier.
    *
-   * <p>The user is looked up by their database identifier before the password is reset and the
-   * temporary password is sent to the user's email address.
+   * <p>The user is looked up by their database identifier before a password reset link is sent to
+   * the user's email address.
    *
    * @param id database identifier of the user
    * @return the new database revision of the updated user
@@ -259,8 +287,8 @@ public class UserService {
   /**
    * Resets a user's password using the associated member identifier.
    *
-   * <p>The user is looked up through the associated member before the password is reset and the
-   * temporary password is sent to the user's email address.
+   * <p>The user is looked up through the associated member before a password reset link is sent to
+   * the user's email address.
    *
    * @param memberId identifier of the associated member
    * @return the new database revision of the updated user
@@ -283,31 +311,36 @@ public class UserService {
   }
 
   /**
-   * Resets the password of the given user and sends a temporary password to their email address.
+   * Sends a password reset link to the given user.
    *
-   * <p>The generated password is encoded before being stored, and the user is marked as requiring a
-   * password change on their next login.
+   * <p>A reset token is generated, stored as a hash on the user with a 10 minute expiry, and a link
+   * is emailed to the user. All previously issued JWTs are invalidated.
    *
-   * @param user user whose password should be reset
+   * @param user user who should receive the reset link
    * @return the new database revision of the updated user
    * @throws RuntimeException if the database update does not return a revision
    */
   private String resetPassword(User user) {
-    String temporaryPassword = AuthService.generatePassword(3, 2);
+    String token = TokenUtils.generateToken(32);
+    String tokenHash = hashUtil.createHash(token);
 
+    user.setPasswordResetToken(tokenHash);
+    user.setPasswordResetExpiresAt(Instant.now().plus(10, ChronoUnit.MINUTES));
     user.incrementTokenVersion();
-    user.setPassword(passwordEncoder.encode(temporaryPassword));
 
     String rev = dbService.update(Database.USERS, user.getId(), user);
     authenticationCacheService.updateCachedVersion(user.getId(), user);
 
+    String url =
+        String.format("https://office.weppersdorf.de/#/new-password?token=%s&newAccount=false", token);
+
     log.debug("Sending password reset email");
     mailService.sendMail(
         user.getEmail(),
-        "GVW-Office: Passwort zurückgesetzt",
+        "GVW-Office: Passwort zurücksetzen",
         "mail/resetPassword",
-        Map.of("tempPassword", temporaryPassword));
-    log.info("Password reset completed successfully");
+        Map.of("url", url));
+    log.info("Password reset link sent successfully");
 
     return rev;
   }
@@ -426,6 +459,15 @@ public class UserService {
     return email == null ? "" : email;
   }
 
+  /**
+   * Resolves an email address to its user account.
+   *
+   * @param email email address to look up
+   * @param action action context used for generating error codes
+   * @return the matching user entity
+   * @throws IllegalArgumentException if the email is null or blank
+   * @throws NotFoundException if no user exists with the given email
+   */
   public User resolveEmailToUser(String email, ErrorAction action) {
     if (email == null || email.isBlank()) {
       log.debug("Resolving email to user failed: no email provided");
@@ -509,8 +551,8 @@ public class UserService {
   /**
    * Creates a new user entity from an administration request.
    *
-   * <p>Initializes default account state including first login requirement, generated user
-   * identifier, role, and login security fields.
+   * <p>Copies the email, name, phone, address, and role from the request. Account state such as the
+   * password and active flag is initialized by the caller.
    *
    * @param request user creation request
    * @return initialized user entity

@@ -139,6 +139,12 @@ public class GlobalExceptionHandler {
     return generateResponse(ex.getMessage(), null, HttpStatus.SERVICE_UNAVAILABLE);
   }
 
+  @ExceptionHandler(ExpiredException.class)
+  @ResponseStatus(HttpStatus.GONE)
+  public ResponseEntity<ErrorResponseDTO> handleExpired(ExpiredException ex) {
+    return generateResponse(ex.getMessage(), null, HttpStatus.GONE);
+  }
+
   /**
    * Handles unexpected exceptions that are not explicitly mapped.
    *

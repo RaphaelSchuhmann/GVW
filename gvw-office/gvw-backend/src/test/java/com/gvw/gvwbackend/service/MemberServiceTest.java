@@ -300,6 +300,74 @@ class MemberServiceTest {
   }
 
   @Test
+  void updateMember_Reactivated_SendsPasswordResetLink() {
+    member.setStatus(MemberStatus.INACTIVE);
+    user.setUserActive(false);
+    UpdateMemberRequestDTO request =
+        new UpdateMemberRequestDTO(
+            "member-1",
+            "John Updated",
+            "Doe",
+            "john@example.com",
+            "123456789",
+            "123 Street",
+            "Soprano",
+            "active",
+            "MEMBER",
+            "1990-01-01",
+            "2020-01-01",
+            false,
+            "",
+            "1-abc");
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+    when(dbService.update(Database.MEMBERS, "member-1", member)).thenReturn("2-def");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-ghi");
+
+    memberService.updateMember(request);
+
+    assertEquals(MemberStatus.ACTIVE, member.getStatus());
+    assertTrue(user.getUserActive());
+    verify(userService).resetPasswordUsingId("user-1");
+  }
+
+  @Test
+  void updateMember_StillActive_DoesNotSendPasswordResetLink() {
+    UpdateMemberRequestDTO request =
+        new UpdateMemberRequestDTO(
+            "member-1",
+            "John Updated",
+            "Doe",
+            "john@example.com",
+            "123456789",
+            "123 Street",
+            "Soprano",
+            "active",
+            "MEMBER",
+            "1990-01-01",
+            "2020-01-01",
+            false,
+            "",
+            "1-abc");
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+    when(dbService.update(Database.MEMBERS, "member-1", member)).thenReturn("2-def");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-ghi");
+
+    memberService.updateMember(request);
+
+    verify(userService, never()).resetPasswordUsingId(anyString());
+  }
+
+  @Test
   void updateMember_NotFound_ThrowsNotFound() {
     UpdateMemberRequestDTO request =
         new UpdateMemberRequestDTO(

@@ -3,7 +3,10 @@ import { viewport } from "../stores/viewport.svelte";
 import { logout } from "../services/authService.svelte.js";
 
 const DOMAINS = {
-    "10": { default: "Authentifizierung" },
+    "10": {
+        default: "Authentifizierung",
+        "006": "Passwort"
+    },
     "20": {
         default: "Systemeinstellungen",
         "001": "Hilfe-Center Kategorie",
