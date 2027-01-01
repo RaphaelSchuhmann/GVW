@@ -8,6 +8,7 @@ import com.gvw.gvwbackend.dto.response.UserResponseDTO;
 import com.gvw.gvwbackend.exception.*;
 import com.gvw.gvwbackend.mapper.UserMapper;
 import com.gvw.gvwbackend.model.Member;
+import com.gvw.gvwbackend.model.MemberStatus;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.helper.Database;
@@ -196,16 +197,17 @@ public class UserService {
             originalRequest.address(),
             originalRequest.role());
 
-    boolean isActive = originalRequest.status().equals("active");
+    boolean isActive =
+        MemberStatus.fromString(originalRequest.status()) == MemberStatus.ACTIVE;
     addUser(request, memberId, isActive);
   }
 
   /**
    * Creates and persists a new user account.
    *
-   * <p>Generates a temporary password for inactive users. Active users additionally receive a
-   * password setup token (stored as a hash, valid for 20 minutes) and a corresponding email with a
-   * link to set their password. A user refresh event is broadcast after creation.
+   * <p>Active users receive a password setup token (stored as a hash, valid for 20 minutes) and a
+   * corresponding email with a link to set their password. A user refresh event is broadcast after
+   * creation.
    *
    * @param request data required to create the user
    * @param memberId identifier of the linked member, or {@code null} for orphaned users

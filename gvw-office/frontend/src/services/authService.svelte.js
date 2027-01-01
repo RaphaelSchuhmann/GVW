@@ -17,7 +17,7 @@ import { viewport } from "../stores/viewport.svelte.js";
 import { route } from "./utils.js";
 
 addEventListener("storage", (e) => {
-    if (e.storageArea === localStorage && (e.key === "authToken" && e.key === null) && e.newValue === null) {
+    if (e.storageArea === localStorage && (e.key === "authToken" || e.key === null) && e.newValue === null) {
         logout();
     }
 });
@@ -56,9 +56,10 @@ export async function logout() {
         const { resp } = await apiLogout();
         const normalized = normalizeResponse(resp);
 
-        // If the response is unauthorized it should continue with the logout procedure
+        // If the response is unauthorized it should continue with the logout procedure.
+        // Other failures are reported via toast but must not skip local cleanup.
         if (!normalized.ok && normalized.errorType !== "UNAUTHORIZED") {
-            if (handleGlobalApiError(normalized)) return;
+            handleGlobalApiError(normalized);
         }
 
         Object.assign(user, {
@@ -172,9 +173,11 @@ export async function automaticallyAuthenticate() {
         const { resp, body } = await apiTryAuthenticate();
         const normalized = normalizeResponse(resp);
 
-        if (!body.email) return false;
+        if (handleGlobalApiError(normalized)) return false;
 
-        return !handleGlobalApiError(normalized);
+        if (!body?.email) return false;
+
+        return true;
     } finally {
         isFetching.autoAuth = false;
     }

@@ -16,12 +16,16 @@ import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.helper.Database;
 import com.gvw.gvwbackend.util.HashUtil;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -130,14 +134,31 @@ class UserServiceTest {
   void addOrphanedUser_Success() {
     AddUserRequestDTO request =
         new AddUserRequestDTO("Jane Doe", "jane@example.com", "987654321", "456 Avenue", "MEMBER");
+    AtomicReference<String> rawToken = new AtomicReference<>();
     when(dbService.findByQuery(
             Database.USERS, Map.of("selector", Map.of("email", "jane@example.com")), User.class))
         .thenReturn(List.of());
+    when(hashUtil.createHash(anyString()))
+        .thenAnswer(
+            invocation -> {
+              rawToken.set(invocation.getArgument(0));
+              return "token-hash";
+            });
 
     userService.addOrphanedUser(request);
 
-    verify(dbService).insert(eq(Database.USERS), any(User.class));
-    verify(mailService).sendMail(anyString(), anyString(), anyString(), anyMap());
+    ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+    verify(dbService).insert(eq(Database.USERS), userCaptor.capture());
+    User created = userCaptor.getValue();
+    assertEquals("token-hash", created.getPasswordResetToken());
+    assertNotNull(created.getPasswordResetExpiresAt());
+    assertTrue(
+        created.getPasswordResetExpiresAt().isAfter(Instant.now().plus(19, ChronoUnit.MINUTES)));
+
+    ArgumentCaptor<Map> mailParams = ArgumentCaptor.forClass(Map.class);
+    verify(mailService)
+        .sendMail(eq("jane@example.com"), anyString(), eq("mail/newUser"), mailParams.capture());
+    assertTrue(((String) mailParams.getValue().get("url")).contains(rawToken.get()));
     verify(sseService).sendRefresh("USER");
   }
 
@@ -202,15 +223,29 @@ class UserServiceTest {
 
   @Test
   void resetPasswordUsingId_Success() {
+    AtomicReference<String> rawToken = new AtomicReference<>();
     when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
     when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
+    when(hashUtil.createHash(anyString()))
+        .thenAnswer(
+            invocation -> {
+              rawToken.set(invocation.getArgument(0));
+              return "token-hash";
+            });
 
     String result = userService.resetPasswordUsingId("user-1");
 
     assertEquals("2-def", result);
     assertEquals(1, user.getTokenVersion());
+    assertEquals("token-hash", user.getPasswordResetToken());
+    assertNotNull(user.getPasswordResetExpiresAt());
+    assertTrue(user.getPasswordResetExpiresAt().isAfter(Instant.now().plus(9, ChronoUnit.MINUTES)));
     verify(authenticationCacheService).updateCachedVersion("user-1", user);
-    verify(mailService).sendMail(anyString(), anyString(), anyString(), anyMap());
+
+    ArgumentCaptor<Map> mailParams = ArgumentCaptor.forClass(Map.class);
+    verify(mailService)
+        .sendMail(eq("test@example.com"), anyString(), eq("mail/resetPassword"), mailParams.capture());
+    assertTrue(((String) mailParams.getValue().get("url")).contains(rawToken.get()));
   }
 
   @Test
@@ -225,19 +260,33 @@ class UserServiceTest {
 
   @Test
   void resetPasswordUsingMemberId_Success() {
+    AtomicReference<String> rawToken = new AtomicReference<>();
     when(dbService.findByQuery(
             Database.USERS,
             Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
             User.class))
         .thenReturn(List.of(user));
     when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
+    when(hashUtil.createHash(anyString()))
+        .thenAnswer(
+            invocation -> {
+              rawToken.set(invocation.getArgument(0));
+              return "token-hash";
+            });
 
     String result = userService.resetPasswordUsingMemberId("member-1");
 
     assertEquals("2-def", result);
     assertEquals(1, user.getTokenVersion());
+    assertEquals("token-hash", user.getPasswordResetToken());
+    assertNotNull(user.getPasswordResetExpiresAt());
+    assertTrue(user.getPasswordResetExpiresAt().isAfter(Instant.now().plus(9, ChronoUnit.MINUTES)));
     verify(authenticationCacheService).updateCachedVersion("user-1", user);
-    verify(mailService).sendMail(anyString(), anyString(), anyString(), anyMap());
+
+    ArgumentCaptor<Map> mailParams = ArgumentCaptor.forClass(Map.class);
+    verify(mailService)
+        .sendMail(eq("test@example.com"), anyString(), eq("mail/resetPassword"), mailParams.capture());
+    assertTrue(((String) mailParams.getValue().get("url")).contains(rawToken.get()));
   }
 
   @Test

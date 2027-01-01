@@ -215,25 +215,30 @@ public class AuthService {
    * Triggers a password reset for the user with the given email address.
    *
    * <p>Generates a random reset token, stores only its hash on the user with a 10-minute expiry,
-   * and emails a link that allows setting a new password. Unknown email addresses are answered with
-   * the same error as known ones to avoid revealing whether an account exists.
+   * and emails a link that allows setting a new password. The method always returns the same
+   * response whether the account exists, is active, or is rate limited; whether an email is
+   * actually sent is an internal decision that is never exposed to the caller.
    *
-   * <p>Reset requests are rate limited to {@code MAX_PASSWORD_RESET_ATTEMPTS} per {@code
-   * PASSWORD_RESET_WINDOW} window, tracked in the user's {@link AuthState}.
+   * <p>Reset requests are rate limited to {@value #MAX_PASSWORD_RESET_ATTEMPTS} per
+   * {@value #PASSWORD_RESET_WINDOW} window, tracked in the user's {@link AuthState}.
    *
    * @param request contains the email address to reset the password for
-   * @throws InvalidCredentialsException if no user exists for the email (also used to hide account
-   *     existence)
-   * @throws TooManyRequestsException if the reset attempt limit for the current window is exceeded
    */
   public void triggerPasswordReset(TriggerPasswordResetRequestDTO request) {
     User user;
     try {
-      user = userService.resolveEmailToUser(request.email(), ErrorAction.AUTH);
+      user =
+          userService.resolveEmailToUser(
+              request.email().toLowerCase(Locale.ROOT), ErrorAction.AUTH);
     } catch (Exception ex) {
-      // Note that this is to hide whether the user actually exists
-      throw new InvalidCredentialsException(
-          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 401)));
+      // Respond identically whether or not the account exists
+      log.debug("Password reset requested for unknown email");
+      return;
+    }
+
+    if (!Boolean.TRUE.equals(user.getUserActive())) {
+      log.debug("Password reset requested for inactive user {}", user.getId());
+      return;
     }
 
     AuthState userAuthState = getAuthStateForUserId(user.getId());
@@ -254,11 +259,9 @@ public class AuthService {
 
     int attempts = Optional.ofNullable(userAuthState.getPasswordResetAttempts()).orElse(0);
     if (attempts >= MAX_PASSWORD_RESET_ATTEMPTS) {
-      Instant retryAfter = windowStart.plus(PASSWORD_RESET_WINDOW);
-      dbService.update(Database.AUTH_STATE, userAuthState.getId(), userAuthState);
-      throw new TooManyRequestsException(
-          String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 429)),
-          retryAfter.toEpochMilli());
+      // Silently skip sending so the response does not reveal the account exists
+      log.debug("Password reset rate limit reached for user {}", user.getId());
+      return;
     }
 
     userAuthState.setPasswordResetAttempts(attempts + 1);
@@ -335,9 +338,8 @@ public class AuthService {
     user.setPassword(passwordEncoder.encode(password));
     user.incrementTokenVersion();
 
-    dbService.update(Database.USERS, user.getId(), user);
-    authenticationCacheService.updateCachedVersion(user.getId(), user);
-
+    // Reset auth state before consuming the token so a failure here leaves the
+    // reset token valid and the operation retryable
     AuthState userAuthState = getAuthStateForUserId(user.getId());
     if (userAuthState != null) {
       userAuthState.setFailedLoginAttempts(0);
@@ -346,6 +348,9 @@ public class AuthService {
       userAuthState.setPasswordResetWindowStart(null);
       dbService.update(Database.AUTH_STATE, userAuthState.getId(), userAuthState);
     }
+
+    dbService.update(Database.USERS, user.getId(), user);
+    authenticationCacheService.updateCachedVersion(user.getId(), user);
   }
 
   /**

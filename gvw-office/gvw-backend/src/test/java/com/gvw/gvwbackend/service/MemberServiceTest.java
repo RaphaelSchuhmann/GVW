@@ -227,7 +227,7 @@ class MemberServiceTest {
     assertEquals("2-def", result.get(0));
     assertEquals("2-ghi", result.get(1));
     assertEquals(0, user.getTokenVersion());
-    verify(authenticationCacheService, never()).updateCachedVersion(anyString(), any(User.class));
+    verify(authenticationCacheService, never()).removeEntry(anyString());
     verify(sseService).sendRefresh("MEMBERS");
   }
 
@@ -261,11 +261,11 @@ class MemberServiceTest {
     memberService.updateMember(request);
 
     assertEquals(1, user.getTokenVersion());
-    verify(authenticationCacheService).updateCachedVersion("user-1", user);
+    verify(authenticationCacheService).removeEntry("user-1");
   }
 
   @Test
-  void updateMember_StatusChangedOnly_UpdatesCache() {
+  void updateMember_StatusChangedOnly_InvalidatesCache() {
     UpdateMemberRequestDTO request =
         new UpdateMemberRequestDTO(
             "member-1",
@@ -296,7 +296,7 @@ class MemberServiceTest {
     assertEquals(MemberStatus.INACTIVE, member.getStatus());
     assertFalse(user.getUserActive());
     assertEquals(0, user.getTokenVersion());
-    verify(authenticationCacheService).updateCachedVersion("user-1", user);
+    verify(authenticationCacheService).removeEntry("user-1");
   }
 
   @Test
@@ -406,7 +406,7 @@ class MemberServiceTest {
     assertEquals(2, result.size());
     assertEquals(MemberStatus.INACTIVE, member.getStatus());
     assertFalse(user.getUserActive());
-    verify(authenticationCacheService).updateCachedVersion("user-1", user);
+    verify(authenticationCacheService).removeEntry("user-1");
     verify(sseService).sendRefresh("MEMBERS");
   }
 
@@ -424,7 +424,7 @@ class MemberServiceTest {
 
     memberService.updateMemberStatus("member-1", "1-abc");
 
-    verify(authenticationCacheService, never()).updateCachedVersion(anyString(), any(User.class));
+    verify(authenticationCacheService, never()).removeEntry(anyString());
   }
 
   @Test

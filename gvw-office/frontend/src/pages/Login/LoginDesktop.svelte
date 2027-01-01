@@ -16,6 +16,8 @@
 
     let isLoggingIn = $state(false);
 
+    const canSubmit = $derived(!!inputs.email && !!inputs.password);
+
     async function submitLogin() {
         isLoggingIn = true;
 
@@ -52,7 +54,7 @@
                     onclick={() => route("/reset/password")} disabled={isLoggingIn}>
                     Passwort zurücksetzen
                 </button>
-                <Button disabled={isLoggingIn} onclick={submitLogin}>
+                <Button disabled={isLoggingIn || !canSubmit} onclick={submitLogin} isSubmit={true}>
                     {#if isLoggingIn}
                         <Spinner width="2/6" />
                     {:else}

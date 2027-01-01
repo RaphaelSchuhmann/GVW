@@ -247,19 +247,46 @@ class AuthServiceTest {
   }
 
   @Test
-  void triggerPasswordReset_UserNotFound_ThrowsInvalidCredentials() {
+  void triggerPasswordReset_MixedCaseEmail_LookupUsesLowercase() {
+    TriggerPasswordResetRequestDTO request =
+        new TriggerPasswordResetRequestDTO("Test@Example.com");
+    AuthState authState =
+        AuthState.builder().id("user-1").userId("user-1").passwordResetAttempts(0).build();
+    when(userService.resolveEmailToUser("test@example.com", ErrorAction.AUTH)).thenReturn(user);
+    when(dbService.findById(Database.AUTH_STATE, "user-1", AuthState.class)).thenReturn(authState);
+    when(hashUtil.createHash(anyString())).thenReturn("token-hash");
+
+    authService.triggerPasswordReset(request);
+
+    verify(userService).resolveEmailToUser("test@example.com", ErrorAction.AUTH);
+    verify(mailService)
+        .sendMail(eq("test@example.com"), anyString(), eq("mail/resetPassword"), anyMap());
+  }
+
+  @Test
+  void triggerPasswordReset_UserNotFound_ReturnsSilentlyWithoutMail() {
     TriggerPasswordResetRequestDTO request =
         new TriggerPasswordResetRequestDTO("unknown@example.com");
     when(userService.resolveEmailToUser("unknown@example.com", ErrorAction.AUTH))
         .thenThrow(new NotFoundException("404"));
 
-    assertThrows(
-        InvalidCredentialsException.class, () -> authService.triggerPasswordReset(request));
+    assertDoesNotThrow(() -> authService.triggerPasswordReset(request));
     verify(mailService, never()).sendMail(anyString(), anyString(), anyString(), anyMap());
   }
 
   @Test
-  void triggerPasswordReset_TooManyAttempts_ThrowsTooManyRequests() {
+  void triggerPasswordReset_InactiveUser_ReturnsSilentlyWithoutMail() {
+    TriggerPasswordResetRequestDTO request = new TriggerPasswordResetRequestDTO("test@example.com");
+    user.setUserActive(false);
+    when(userService.resolveEmailToUser("test@example.com", ErrorAction.AUTH)).thenReturn(user);
+
+    assertDoesNotThrow(() -> authService.triggerPasswordReset(request));
+    verify(mailService, never()).sendMail(anyString(), anyString(), anyString(), anyMap());
+    verify(dbService, never()).update(eq(Database.USERS), anyString(), any(User.class));
+  }
+
+  @Test
+  void triggerPasswordReset_TooManyAttempts_ReturnsSilentlyWithoutMail() {
     TriggerPasswordResetRequestDTO request = new TriggerPasswordResetRequestDTO("test@example.com");
     AuthState authState =
         AuthState.builder()
@@ -271,8 +298,9 @@ class AuthServiceTest {
     when(userService.resolveEmailToUser("test@example.com", ErrorAction.AUTH)).thenReturn(user);
     when(dbService.findById(Database.AUTH_STATE, "user-1", AuthState.class)).thenReturn(authState);
 
-    assertThrows(TooManyRequestsException.class, () -> authService.triggerPasswordReset(request));
+    assertDoesNotThrow(() -> authService.triggerPasswordReset(request));
     verify(mailService, never()).sendMail(anyString(), anyString(), anyString(), anyMap());
+    verify(dbService, never()).update(eq(Database.USERS), anyString(), any(User.class));
   }
 
   @Test

@@ -281,7 +281,8 @@ public class MemberService {
    * <p>Updates both records to keep member data and authentication data synchronized. The member
    * status is mirrored onto the user's {@code userActive} flag, so inactive members cannot log in.
    * A role change invalidates all previously issued JWTs of the user. When the status changes to
-   * {@code active}, a password reset link is sent to the user.
+   * {@code active}, a password reset link is sent to the user. The cached authentication state is
+   * invalidated rather than overwritten so a delayed write cannot restore a stale active flag.
    *
    * <p>If the linked user update fails after the member was persisted, the member update is rolled
    * back.
@@ -336,7 +337,7 @@ public class MemberService {
     try {
       userRev = dbService.update(Database.USERS, user.getId(), user);
       if (roleChanged || !Objects.equals(wasUserActive, user.getUserActive())) {
-        authenticationCacheService.updateCachedVersion(user.getId(), user);
+        authenticationCacheService.removeEntry(user.getId());
       }
     } catch (RuntimeException ex) {
       log.error("Linked user update failed, attempting to roll back member update", ex);
@@ -358,8 +359,9 @@ public class MemberService {
    *
    * <p>Switches the member status between {@code active} and {@code inactive} and mirrors the state
    * onto the linked user's {@code userActive} flag, so deactivated members can no longer log in.
-   * The cached token version is updated when the active state changes. If the linked user update
-   * fails after the member was persisted, the member update is rolled back.
+   * The cached authentication state is invalidated when the active state changes so the next read
+   * reloads the committed value from the database. If the linked user update fails after the member
+   * was persisted, the member update is rolled back.
    *
    * @param id identifier of the member
    * @param _rev current database revision of the member
@@ -392,7 +394,7 @@ public class MemberService {
     try {
       userRev = dbService.update(Database.USERS, user.getId(), user);
       if (userActiveChanged) {
-        authenticationCacheService.updateCachedVersion(user.getId(), user);
+        authenticationCacheService.removeEntry(user.getId());
       }
     } catch (RuntimeException ex) {
       log.error("Linked user update failed, attempting to roll back member update", ex);
