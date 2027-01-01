@@ -22,7 +22,7 @@ vi.mock('../../stores/auth.svelte.js', () => ({
     }
 }));
 
-vi.mock('../../services/userService.svelte.js', () => ({
+vi.mock('../../services/authService.svelte.js', () => ({
     logout: vi.fn()
 }));
 
