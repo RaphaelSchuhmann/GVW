@@ -1,7 +1,5 @@
 import { viewport } from "../stores/viewport.svelte";
 import { addToast } from "../stores/toasts.svelte";
-import { auth } from "../stores/auth.svelte.js";
-import { clearValue } from "./store";
 import { user } from "../stores/user.svelte";
 import { handleGenericErrors, handleGlobalApiError } from "../api/globalErrorHandler.svelte";
 import {
@@ -13,8 +11,6 @@ import {
     apiUpdateUserAD
 } from "../api/apiUser.svelte";
 import { normalizeResponse } from "../api/http.svelte";
-import { resetPageState } from "./filterService.svelte";
-import { teardownEventSource } from "./sse-handler.js";
 import { userManagerStore } from "../stores/userManager.svelte.js";
 
 /**
@@ -52,8 +48,8 @@ export const roleMapD2I = {
     "Vorstand": "board_member",
     "Schriftführer": "secretary",
     "Chorleitung": "conductor",
-    "Notenwart": "librarian",
-}
+    "Notenwart": "librarian"
+};
 
 /**
  * Bidirectional mapping between role filter labels and internal role
