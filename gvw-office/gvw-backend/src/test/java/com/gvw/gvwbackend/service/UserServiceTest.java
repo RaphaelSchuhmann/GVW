@@ -244,7 +244,8 @@ class UserServiceTest {
 
     ArgumentCaptor<Map> mailParams = ArgumentCaptor.forClass(Map.class);
     verify(mailService)
-        .sendMail(eq("test@example.com"), anyString(), eq("mail/resetPassword"), mailParams.capture());
+        .sendMail(
+            eq("test@example.com"), anyString(), eq("mail/resetPassword"), mailParams.capture());
     assertTrue(((String) mailParams.getValue().get("url")).contains(rawToken.get()));
   }
 
@@ -285,7 +286,8 @@ class UserServiceTest {
 
     ArgumentCaptor<Map> mailParams = ArgumentCaptor.forClass(Map.class);
     verify(mailService)
-        .sendMail(eq("test@example.com"), anyString(), eq("mail/resetPassword"), mailParams.capture());
+        .sendMail(
+            eq("test@example.com"), anyString(), eq("mail/resetPassword"), mailParams.capture());
     assertTrue(((String) mailParams.getValue().get("url")).contains(rawToken.get()));
   }
 

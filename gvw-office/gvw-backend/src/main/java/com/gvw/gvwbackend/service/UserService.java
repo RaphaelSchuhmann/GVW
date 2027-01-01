@@ -197,8 +197,7 @@ public class UserService {
             originalRequest.address(),
             originalRequest.role());
 
-    boolean isActive =
-        MemberStatus.fromString(originalRequest.status()) == MemberStatus.ACTIVE;
+    boolean isActive = MemberStatus.fromString(originalRequest.status()) == MemberStatus.ACTIVE;
     addUser(request, memberId, isActive);
   }
 
@@ -242,7 +241,8 @@ public class UserService {
       user.setPasswordResetExpiresAt(Instant.now().plus(20, ChronoUnit.MINUTES));
 
       urlForActiveUser =
-          String.format("https://office.weppersdorf.de/#/new-password?token=%s&newAccount=true", token);
+          String.format(
+              "https://office.weppersdorf.de/#/new-password?token=%s&newAccount=true", token);
     }
 
     dbService.insert(Database.USERS, user);
@@ -334,7 +334,8 @@ public class UserService {
     authenticationCacheService.updateCachedVersion(user.getId(), user);
 
     String url =
-        String.format("https://office.weppersdorf.de/#/new-password?token=%s&newAccount=false", token);
+        String.format(
+            "https://office.weppersdorf.de/#/new-password?token=%s&newAccount=false", token);
 
     log.debug("Sending password reset email");
     mailService.sendMail(

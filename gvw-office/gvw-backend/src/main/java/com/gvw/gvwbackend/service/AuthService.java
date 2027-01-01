@@ -219,8 +219,8 @@ public class AuthService {
    * response whether the account exists, is active, or is rate limited; whether an email is
    * actually sent is an internal decision that is never exposed to the caller.
    *
-   * <p>Reset requests are rate limited to {@value #MAX_PASSWORD_RESET_ATTEMPTS} per
-   * {@value #PASSWORD_RESET_WINDOW} window, tracked in the user's {@link AuthState}.
+   * <p>Reset requests are rate limited to {@value #MAX_PASSWORD_RESET_ATTEMPTS} per {@value
+   * #PASSWORD_RESET_WINDOW} window, tracked in the user's {@link AuthState}.
    *
    * @param request contains the email address to reset the password for
    */
@@ -276,7 +276,8 @@ public class AuthService {
     dbService.update(Database.USERS, user.getId(), user);
 
     String url =
-        String.format("https://office.weppersdorf.de/#/new-password?token=%s&newAccount=false", token);
+        String.format(
+            "https://office.weppersdorf.de/#/new-password?token=%s&newAccount=false", token);
 
     log.debug("Sending password reset email");
 

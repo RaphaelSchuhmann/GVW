@@ -248,8 +248,7 @@ class AuthServiceTest {
 
   @Test
   void triggerPasswordReset_MixedCaseEmail_LookupUsesLowercase() {
-    TriggerPasswordResetRequestDTO request =
-        new TriggerPasswordResetRequestDTO("Test@Example.com");
+    TriggerPasswordResetRequestDTO request = new TriggerPasswordResetRequestDTO("Test@Example.com");
     AuthState authState =
         AuthState.builder().id("user-1").userId("user-1").passwordResetAttempts(0).build();
     when(userService.resolveEmailToUser("test@example.com", ErrorAction.AUTH)).thenReturn(user);
