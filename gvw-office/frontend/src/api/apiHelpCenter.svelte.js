@@ -109,7 +109,7 @@ export async function apiGetArticle(id) {
  * @returns {Promise<{resp: Response|null, body: Object|null}>}
  */
 export async function apiUpdateArticle(formData) {
-    const resp = await httpPatch(`${apiUrl}/help/article/update`, formData, "", true, true);
+    const resp = await httpPatch(`${apiUrl}/help/article/update`, formData, true, true);
     if (!resp) return { resp: null, body: null };
     const body = await parseBodySafe(resp);
     return { resp, body };

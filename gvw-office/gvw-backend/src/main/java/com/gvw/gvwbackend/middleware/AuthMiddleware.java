@@ -3,9 +3,9 @@ package com.gvw.gvwbackend.middleware;
 import com.gvw.gvwbackend.exception.ErrorAction;
 import com.gvw.gvwbackend.exception.ErrorDomain;
 import com.gvw.gvwbackend.model.Role;
-import com.gvw.gvwbackend.model.User;
+import com.gvw.gvwbackend.model.helper.AuthCacheState;
+import com.gvw.gvwbackend.service.AuthenticationCacheService;
 import com.gvw.gvwbackend.service.JwtService;
-import com.gvw.gvwbackend.service.UserService;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -51,21 +52,23 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class AuthMiddleware extends OncePerRequestFilter {
   private final JwtService jwtService;
   private final AntPathMatcher pathMatcher = new AntPathMatcher();
-  private final UserService userService;
+  private final AuthenticationCacheService authenticationCacheService;
 
   private final List<String> EXCLUDED_PATHS =
       List.of(
           "/auth/login",
+          "/auth/change-password",
+          "/auth/trigger/reset",
           "/dev/**",
           "/emergency/new",
           "/emergency/use",
           "/settings/get",
-          "/auth/changePw",
           "/internal/**");
 
-  public AuthMiddleware(JwtService jwtService, UserService userService) {
+  public AuthMiddleware(
+      JwtService jwtService, AuthenticationCacheService authenticationCacheService) {
     this.jwtService = jwtService;
-    this.userService = userService;
+    this.authenticationCacheService = authenticationCacheService;
   }
 
   /**
@@ -73,7 +76,7 @@ public class AuthMiddleware extends OncePerRequestFilter {
    * to handle authentication failures.
    */
   private void sendUnauthorized(HttpServletResponse response) throws IOException {
-    String code = String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTH, 401));
+    String code = String.valueOf(ErrorDomain.AUTH.createCode(ErrorAction.AUTO_AUTH, 401));
     response.setHeader("X-GVW-Error-Code", code);
     response.addHeader(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "X-GVW-Error-Code");
     response.sendError(HttpServletResponse.SC_UNAUTHORIZED, code);
@@ -148,15 +151,20 @@ public class AuthMiddleware extends OncePerRequestFilter {
       String userId = jwtService.extractUserId(token);
       Claims claims = jwtService.extractAllClaims(token);
 
-      User user = userService.getUserByUserId(userId, ErrorAction.AUTH);
+      AuthCacheState state = authenticationCacheService.getAuthState(userId);
 
-      if (!user.getUserActive()) {
+      if (!state.isUserActive()) {
+        sendUnauthorized(response);
+        return;
+      }
+
+      Integer tokenVersion = claims.get("version", Integer.class);
+      if (tokenVersion == null || !Objects.equals(state.tokenVersion(), tokenVersion)) {
         sendUnauthorized(response);
         return;
       }
 
       String roleName = claims.get("role", String.class);
-
       if (roleName == null) {
         sendUnauthorized(response);
         return;

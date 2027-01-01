@@ -117,7 +117,7 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ErrorResponseDTO> handleTooManyRequests(TooManyRequestsException ex) {
     return generateResponse(
         ex.getMessage(),
-        Map.of("retryAfter", ex.getRetryAfterSeconds()),
+        Map.of("lockedUntil", ex.getRetryAfterSeconds()),
         HttpStatus.TOO_MANY_REQUESTS);
   }
 
@@ -137,6 +137,12 @@ public class GlobalExceptionHandler {
   @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
   public ResponseEntity<ErrorResponseDTO> handleServiceUnavailable(ServiceUnavailableException ex) {
     return generateResponse(ex.getMessage(), null, HttpStatus.SERVICE_UNAVAILABLE);
+  }
+
+  @ExceptionHandler(ExpiredException.class)
+  @ResponseStatus(HttpStatus.GONE)
+  public ResponseEntity<ErrorResponseDTO> handleExpired(ExpiredException ex) {
+    return generateResponse(ex.getMessage(), null, HttpStatus.GONE);
   }
 
   /**

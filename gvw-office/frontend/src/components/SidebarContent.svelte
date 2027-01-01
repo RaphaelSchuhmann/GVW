@@ -1,7 +1,7 @@
 <script>
     import { route } from "../services/utils.js";
     import { user } from "../stores/user.svelte";
-    import { logout } from "../services/userService.svelte";
+    import { logout } from "../services/authService.svelte.js";
     
     import SidebarButton from "./SidebarButton.svelte";
     import FeedbackModal from "./Modals/FeedbackModal.svelte";
@@ -29,7 +29,6 @@
 
     async function handleLogout() {
         logout();
-        await route("/");
     }
 
     function openFeedback() {

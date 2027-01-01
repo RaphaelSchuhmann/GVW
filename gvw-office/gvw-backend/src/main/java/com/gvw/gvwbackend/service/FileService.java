@@ -255,7 +255,7 @@ public class FileService {
    *     (403 error code)
    */
   private void hasFileAccess(String userId, Set<Role> validRoles) {
-    User user = userService.getUserByUserId(userId, ErrorAction.UTILITY);
+    User user = userService.getUserById(userId, ErrorAction.UTILITY);
     Role role = user.getRole();
 
     if (!validRoles.contains(role)) {

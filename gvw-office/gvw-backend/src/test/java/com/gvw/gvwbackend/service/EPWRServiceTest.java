@@ -21,18 +21,17 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 class EPWRServiceTest {
 
   @Mock private DbService dbService;
 
-  @Mock private PasswordEncoder passwordEncoder;
-
   @Mock private MailService mailService;
 
   @Mock private HashUtil hashUtil;
+
+  @Mock private UserService userService;
 
   @InjectMocks private EPWRService epwrService;
 
@@ -139,12 +138,10 @@ class EPWRServiceTest {
   }
 
   @Test
-  void useEmergencyToken_WithAdmins_ResetsPasswords() {
+  void useEmergencyToken_WithAdmins_SendsResetLinksAndNotifies() {
     User admin = new User();
     admin.setId("admin-1");
     admin.setEmail("admin@example.com");
-    admin.setPassword("old-password");
-    admin.setChangePassword(false);
 
     when(dbService.findByQuery(
             Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
@@ -153,13 +150,30 @@ class EPWRServiceTest {
     when(dbService.findByQuery(
             Database.USERS, Map.of("selector", Map.of("role", Role.ADMIN)), User.class))
         .thenReturn(List.of(admin));
-    when(passwordEncoder.encode(anyString())).thenReturn("encoded-password");
 
     String result = epwrService.useEmergencyToken("valid-token");
 
     assertNotNull(result);
-    verify(passwordEncoder).encode(anyString());
-    verify(mailService, times(2))
+    verify(userService).resetPasswordUsingId("admin-1");
+    verify(mailService, times(1))
         .sendMail(eq("admin@example.com"), anyString(), anyString(), anyMap());
+  }
+
+  @Test
+  void useEmergencyToken_ResetLinkFails_ThrowsRuntimeException() {
+    User admin = new User();
+    admin.setId("admin-1");
+    admin.setEmail("admin@example.com");
+
+    when(dbService.findByQuery(
+            Database.EMERGENCY_TOKEN, Map.of("selector", Map.of(), "limit", 1), EPWRToken.class))
+        .thenReturn(List.of(epwrToken));
+    when(hashUtil.compare("valid-token", "hashed-token")).thenReturn(true);
+    when(dbService.findByQuery(
+            Database.USERS, Map.of("selector", Map.of("role", Role.ADMIN)), User.class))
+        .thenReturn(List.of(admin));
+    doThrow(new RuntimeException("mail down")).when(userService).resetPasswordUsingId("admin-1");
+
+    assertThrows(RuntimeException.class, () -> epwrService.useEmergencyToken("valid-token"));
   }
 }

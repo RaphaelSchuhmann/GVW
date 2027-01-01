@@ -98,13 +98,13 @@ export async function filePreviewable(service, documentId, fileId) {
 export function extractFileNameFromContentDisposition(contentDisposition) {
     if (!contentDisposition) return "";
 
-    const extendedFilename = contentDisposition.match(/filename\*\s*=\s*([^;]+)/i);
+    const extendedFilename = /filename\*\s*=\s*([^;]+)/i.exec(contentDisposition);
     if (extendedFilename) {
         const decoded = decodeRfc5987Value(extendedFilename[1].trim());
         if (decoded) return decoded;
     }
 
-    const filename = contentDisposition.match(/filename\s*=\s*"((?:\\.|[^"\\])*)"/i);
+    const filename = /filename\s*=\s*"((?:\\.|[^"\\])*)"/i.exec(contentDisposition);
     if (!filename) return "";
 
     const encodedWord = decodeEncodedWord(filename[1]);
@@ -161,12 +161,12 @@ function percentDecodeToBytes(value) {
             const hex = value.slice(i + 1, i + 3);
             if (!/^[0-9A-Fa-f]{2}$/.test(hex)) return null;
 
-            bytes.push(parseInt(hex, 16));
+            bytes.push(Number.parseInt(hex, 16));
             i += 2;
             continue;
         }
 
-        bytes.push(char.charCodeAt(0) & 0xff);
+        bytes.push(char.codePointAt(0) & 0xff);
     }
 
     return new Uint8Array(bytes);
@@ -179,7 +179,7 @@ function percentDecodeToBytes(value) {
  * @returns {string|null} The decoded filename, or null if decoding fails
  */
 function decodeEncodedWord(value) {
-    const match = value.match(/^=\?([^?]+)\?([bBqQ])\?([^?]*)\?=$/);
+    const match = /^=\?([^?]+)\?([bBqQ])\?([^?]*)\?=$/.exec(value);
     if (!match) return null;
 
     const [, charset, encoding, encoded] = match;
@@ -187,7 +187,7 @@ function decodeEncodedWord(value) {
     try {
         if (encoding.toUpperCase() === "B") {
             const binary = atob(encoded);
-            const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+            const bytes = Uint8Array.from(binary, (char) => char.codePointAt(0));
             return new TextDecoder(charset).decode(bytes);
         }
 
@@ -199,12 +199,12 @@ function decodeEncodedWord(value) {
                 const hex = encoded.slice(i + 1, i + 3);
                 if (!/^[0-9A-Fa-f]{2}$/.test(hex)) return null;
 
-                bytes.push(parseInt(hex, 16));
+                bytes.push(Number.parseInt(hex, 16));
                 i += 2;
             } else if (char === "_") {
                 bytes.push(32);
             } else {
-                bytes.push(char.charCodeAt(0) & 0xff);
+                bytes.push(char.codePointAt(0) & 0xff);
             }
         }
 

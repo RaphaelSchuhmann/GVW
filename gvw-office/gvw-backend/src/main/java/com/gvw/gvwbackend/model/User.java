@@ -25,17 +25,24 @@ public class User {
   private String phone;
   private String address;
 
-  private Boolean changePassword;
-  private Boolean firstLogin;
-
-  private String userId;
   private Role role;
   private String memberId;
-  private Integer failedLoginAttempts;
 
   private Boolean userActive;
 
-  private Instant lockUntil;
+  @Builder.Default private Integer tokenVersion = 0;
+
+  private String passwordResetToken;
+  private Instant passwordResetExpiresAt;
 
   @Builder.Default private final String type = "user";
+
+  /**
+   * Increments the token version, treating a missing (legacy) version as 0.
+   *
+   * <p>Used to invalidate all previously issued JWTs for this user.
+   */
+  public void incrementTokenVersion() {
+    this.tokenVersion = (this.tokenVersion == null ? 0 : this.tokenVersion) + 1;
+  }
 }

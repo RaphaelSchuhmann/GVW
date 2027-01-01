@@ -52,6 +52,8 @@ class MemberServiceTest {
 
   @Mock private TemplateEngine templateEngine;
 
+  @Mock private AuthenticationCacheService authenticationCacheService;
+
   @InjectMocks private MemberService memberService;
 
   private Member member;
@@ -76,12 +78,12 @@ class MemberServiceTest {
 
     user = new User();
     user.setId("user-1");
-    user.setUserId("auth-user-1");
     user.setEmail("john@example.com");
     user.setPassword("encodedPassword");
     user.setRole(Role.MEMBER);
     user.setUserActive(true);
     user.setMemberId("member-1");
+    user.setTokenVersion(0);
   }
 
   @Test
@@ -176,6 +178,7 @@ class MemberServiceTest {
 
     verify(dbService).delete(Database.MEMBERS, "member-1", "1-abc");
     verify(dbService).delete(Database.USERS, "user-1", user.getRev());
+    verify(authenticationCacheService).removeEntry("user-1");
     verify(sseService).sendRefresh("MEMBERS");
   }
 
@@ -223,7 +226,145 @@ class MemberServiceTest {
     assertEquals(2, result.size());
     assertEquals("2-def", result.get(0));
     assertEquals("2-ghi", result.get(1));
+    assertEquals(0, user.getTokenVersion());
+    verify(authenticationCacheService, never()).removeEntry(anyString());
     verify(sseService).sendRefresh("MEMBERS");
+  }
+
+  @Test
+  void updateMember_RoleChanged_IncrementsTokenVersion() {
+    UpdateMemberRequestDTO request =
+        new UpdateMemberRequestDTO(
+            "member-1",
+            "John Updated",
+            "Doe",
+            "john@example.com",
+            "123456789",
+            "123 Street",
+            "Soprano",
+            "active",
+            "ADMIN",
+            "1990-01-01",
+            "2020-01-01",
+            false,
+            "",
+            "1-abc");
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+    when(dbService.update(Database.MEMBERS, "member-1", member)).thenReturn("2-def");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-ghi");
+
+    memberService.updateMember(request);
+
+    assertEquals(1, user.getTokenVersion());
+    verify(authenticationCacheService).removeEntry("user-1");
+  }
+
+  @Test
+  void updateMember_StatusChangedOnly_InvalidatesCache() {
+    UpdateMemberRequestDTO request =
+        new UpdateMemberRequestDTO(
+            "member-1",
+            "John Updated",
+            "Doe",
+            "john@example.com",
+            "123456789",
+            "123 Street",
+            "Soprano",
+            "inactive",
+            "MEMBER",
+            "1990-01-01",
+            "2020-01-01",
+            false,
+            "",
+            "1-abc");
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+    when(dbService.update(Database.MEMBERS, "member-1", member)).thenReturn("2-def");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-ghi");
+
+    memberService.updateMember(request);
+
+    assertEquals(MemberStatus.INACTIVE, member.getStatus());
+    assertFalse(user.getUserActive());
+    assertEquals(0, user.getTokenVersion());
+    verify(authenticationCacheService).removeEntry("user-1");
+  }
+
+  @Test
+  void updateMember_Reactivated_SendsPasswordResetLink() {
+    member.setStatus(MemberStatus.INACTIVE);
+    user.setUserActive(false);
+    UpdateMemberRequestDTO request =
+        new UpdateMemberRequestDTO(
+            "member-1",
+            "John Updated",
+            "Doe",
+            "john@example.com",
+            "123456789",
+            "123 Street",
+            "Soprano",
+            "active",
+            "MEMBER",
+            "1990-01-01",
+            "2020-01-01",
+            false,
+            "",
+            "1-abc");
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+    when(dbService.update(Database.MEMBERS, "member-1", member)).thenReturn("2-def");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-ghi");
+
+    memberService.updateMember(request);
+
+    assertEquals(MemberStatus.ACTIVE, member.getStatus());
+    assertTrue(user.getUserActive());
+    verify(userService).resetPasswordUsingId("user-1");
+  }
+
+  @Test
+  void updateMember_StillActive_DoesNotSendPasswordResetLink() {
+    UpdateMemberRequestDTO request =
+        new UpdateMemberRequestDTO(
+            "member-1",
+            "John Updated",
+            "Doe",
+            "john@example.com",
+            "123456789",
+            "123 Street",
+            "Soprano",
+            "active",
+            "MEMBER",
+            "1990-01-01",
+            "2020-01-01",
+            false,
+            "",
+            "1-abc");
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+    when(dbService.update(Database.MEMBERS, "member-1", member)).thenReturn("2-def");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-ghi");
+
+    memberService.updateMember(request);
+
+    verify(userService, never()).resetPasswordUsingId(anyString());
   }
 
   @Test
@@ -264,7 +405,26 @@ class MemberServiceTest {
 
     assertEquals(2, result.size());
     assertEquals(MemberStatus.INACTIVE, member.getStatus());
+    assertFalse(user.getUserActive());
+    verify(authenticationCacheService).removeEntry("user-1");
     verify(sseService).sendRefresh("MEMBERS");
+  }
+
+  @Test
+  void updateMemberStatus_UserAlreadyInactive_NoCacheUpdate() {
+    user.setUserActive(false);
+    when(dbService.findById(Database.MEMBERS, "member-1", Member.class)).thenReturn(member);
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+    when(dbService.update(Database.MEMBERS, "member-1", member)).thenReturn("2-def");
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-ghi");
+
+    memberService.updateMemberStatus("member-1", "1-abc");
+
+    verify(authenticationCacheService, never()).removeEntry(anyString());
   }
 
   @Test

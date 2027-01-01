@@ -61,7 +61,7 @@ class FileServiceTest {
     testReport =
         Report.builder().id("report-1").title("Test Report").attachments(List.of(testFile)).build();
 
-    testUser = User.builder().userId("user-1").role(Role.ADMIN).build();
+    testUser = User.builder().role(Role.ADMIN).build();
   }
 
   @Test
@@ -97,7 +97,7 @@ class FileServiceTest {
   void streamFilesAsZip_Report_Success() {
     when(editorService.getEditorAssetsDir()).thenReturn("/reports");
     when(reportService.findReportById("report-1", ErrorAction.UTILITY)).thenReturn(testReport);
-    when(userService.getUserByUserId("user-1", ErrorAction.UTILITY)).thenReturn(testUser);
+    when(userService.getUserById("user-1", ErrorAction.UTILITY)).thenReturn(testUser);
 
     ResponseEntity<StreamingResponseBody> response =
         fileService.streamFilesAsZip("report", "report-1", "user-1");
@@ -162,10 +162,10 @@ class FileServiceTest {
 
   @Test
   void streamFilesAsZip_Report_Unauthorized_ThrowsBadRequest() {
-    User unauthorizedUser = User.builder().userId("user-1").role(Role.MEMBER).build();
+    User unauthorizedUser = User.builder().role(Role.MEMBER).build();
 
     when(editorService.getEditorAssetsDir()).thenReturn("/reports");
-    when(userService.getUserByUserId("user-1", ErrorAction.UTILITY)).thenReturn(unauthorizedUser);
+    when(userService.getUserById("user-1", ErrorAction.UTILITY)).thenReturn(unauthorizedUser);
 
     assertThrows(
         BadRequestException.class,
@@ -201,7 +201,7 @@ class FileServiceTest {
   void loadFile_Report_Success() {
     when(editorService.getEditorAssetsDir()).thenReturn("/reports");
     when(reportService.findReportById("report-1", ErrorAction.UTILITY)).thenReturn(testReport);
-    when(userService.getUserByUserId("user-1", ErrorAction.UTILITY)).thenReturn(testUser);
+    when(userService.getUserById("user-1", ErrorAction.UTILITY)).thenReturn(testUser);
 
     ResponseEntity<StreamingResponseBody> response =
         fileService.loadFile("report", "report-1", "file-123", "user-1");
@@ -325,10 +325,10 @@ class FileServiceTest {
 
   @Test
   void loadFile_Report_Unauthorized_ThrowsBadRequest() {
-    User unauthorizedUser = User.builder().userId("user-1").role(Role.MEMBER).build();
+    User unauthorizedUser = User.builder().role(Role.MEMBER).build();
 
     when(editorService.getEditorAssetsDir()).thenReturn("/reports");
-    when(userService.getUserByUserId("user-1", ErrorAction.UTILITY)).thenReturn(unauthorizedUser);
+    when(userService.getUserById("user-1", ErrorAction.UTILITY)).thenReturn(unauthorizedUser);
 
     assertThrows(
         BadRequestException.class,
@@ -339,7 +339,7 @@ class FileServiceTest {
   void loadFile_Report_FileNotFound_ThrowsBadRequest() {
     when(editorService.getEditorAssetsDir()).thenReturn("/reports");
     when(reportService.findReportById("report-1", ErrorAction.UTILITY)).thenReturn(testReport);
-    when(userService.getUserByUserId("user-1", ErrorAction.UTILITY)).thenReturn(testUser);
+    when(userService.getUserById("user-1", ErrorAction.UTILITY)).thenReturn(testUser);
 
     assertThrows(
         BadRequestException.class,

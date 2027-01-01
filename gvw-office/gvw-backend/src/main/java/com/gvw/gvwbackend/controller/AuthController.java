@@ -1,8 +1,8 @@
 package com.gvw.gvwbackend.controller;
 
-import com.gvw.gvwbackend.dto.request.ChangePwRequestDTO;
+import com.gvw.gvwbackend.dto.request.ChangePasswordRequestDTO;
 import com.gvw.gvwbackend.dto.request.LoginRequestDTO;
-import com.gvw.gvwbackend.dto.response.AutoLoginResponseDTO;
+import com.gvw.gvwbackend.dto.request.TriggerPasswordResetRequestDTO;
 import com.gvw.gvwbackend.dto.response.LoginResponseDTO;
 import com.gvw.gvwbackend.exception.ErrorAction;
 import com.gvw.gvwbackend.exception.ErrorDomain;
@@ -29,20 +29,28 @@ public class AuthController {
     return authService.login(loginRequest);
   }
 
-  @PostMapping("/changePw")
-  @ResponseStatus(HttpStatus.OK)
-  @ErrorContext(
-      domain = ErrorDomain.AUTH,
-      action = ErrorAction.UPDATE,
-      resource = ErrorResource.NONE)
-  public Map<String, Object> changePw(@Valid @RequestBody ChangePwRequestDTO changePwRequest) {
-    String rev = authService.changePassword(changePwRequest);
-    return Map.of("rev", rev);
-  }
-
   @GetMapping("/auto")
   @ErrorContext(domain = ErrorDomain.AUTH, action = ErrorAction.AUTH, resource = ErrorResource.NONE)
-  public AutoLoginResponseDTO autoLogin(@RequestAttribute("userId") String userId) {
-    return authService.autoLogin(userId);
+  public Map<String, String> autoLogin(@RequestAttribute("userId") String userId) {
+    String email = authService.autoLogin(userId);
+    return Map.of("email", email);
+  }
+
+  @GetMapping("/logout")
+  @ResponseStatus(HttpStatus.OK)
+  public void logout(@RequestAttribute("userId") String userId) {
+    authService.logout(userId);
+  }
+
+  @PostMapping("/trigger/reset")
+  @ResponseStatus(HttpStatus.OK)
+  public void triggerPasswordReset(@Valid @RequestBody TriggerPasswordResetRequestDTO request) {
+    authService.triggerPasswordReset(request);
+  }
+
+  @PostMapping("/change-password")
+  @ResponseStatus(HttpStatus.OK)
+  public void changePassword(@Valid @RequestBody ChangePasswordRequestDTO request) {
+    authService.changePassword(request);
   }
 }

@@ -25,8 +25,7 @@ let cleanupEffect = null;
  */
 export async function init(pageKey) {
     if (currentPageKey === pageKey) {
-        const existingEntry = filterRegistry[pageKey];
-        if (existingEntry && existingEntry.store.raw.length === 0) {
+        if (filterRegistry[pageKey]?.store.raw.length === 0) {
             await fetchAndSetRaw();
         }
         return;

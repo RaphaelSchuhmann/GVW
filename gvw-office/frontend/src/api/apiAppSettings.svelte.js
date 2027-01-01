@@ -22,7 +22,7 @@ const apiUrl = import.meta.env.VITE_API_URL;
  * }
  */
 export async function apiGetSettings() {
-    const resp = await httpGet(`${apiUrl}/settings/get`, "", false);
+    const resp = await httpGet(`${apiUrl}/settings/get`, false);
     if (!resp) return { resp: null, body: null };
     const body = await parseBodySafe(resp);
     return { resp, body };

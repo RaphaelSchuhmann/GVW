@@ -16,6 +16,7 @@ public enum ErrorAction {
   DELETE(5),
   CHECK(6),
   AUTH(7),
+  AUTO_AUTH(8), // Special action for automatic authentication for better error handling in frontend
   UTILITY(99); // Used for helper endpoints or operations without a clear CRUD category
 
   private final int id;

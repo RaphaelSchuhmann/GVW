@@ -245,7 +245,7 @@ export async function apiUpdateMember(member) {
  * }
  */
 export async function apiGetMemberDates(year, signal) {
-    const resp = await httpGet(`${apiUrl}/members/dates/${year}`, "", true, signal);
+    const resp = await httpGet(`${apiUrl}/members/dates/${year}`, true, signal);
     if (!resp) return { resp: null, body: null };
     const body = await parseBodySafe(resp);
     return { resp, body };

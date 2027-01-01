@@ -1,7 +1,5 @@
 import { viewport } from "../stores/viewport.svelte";
 import { addToast } from "../stores/toasts.svelte";
-import { auth } from "../stores/auth.svelte.js";
-import { clearValue } from "./store";
 import { user } from "../stores/user.svelte";
 import { handleGenericErrors, handleGlobalApiError } from "../api/globalErrorHandler.svelte";
 import {
@@ -13,8 +11,6 @@ import {
     apiUpdateUserAD
 } from "../api/apiUser.svelte";
 import { normalizeResponse } from "../api/http.svelte";
-import { resetPageState } from "./filterService.svelte";
-import { teardownEventSource } from "./sse-handler.js";
 import { userManagerStore } from "../stores/userManager.svelte.js";
 
 /**
@@ -52,8 +48,8 @@ export const roleMapD2I = {
     "Vorstand": "board_member",
     "Schriftführer": "secretary",
     "Chorleitung": "conductor",
-    "Notenwart": "librarian",
-}
+    "Notenwart": "librarian"
+};
 
 /**
  * Bidirectional mapping between role filter labels and internal role
@@ -133,41 +129,6 @@ export async function ensureUserData() {
 function isStale(lastFetched) {
     if (!lastFetched) return true;
     return Date.now() - lastFetched > USER_CACHE_TTL_MS;
-}
-
-/**
- * Logs out the current user by clearing all user-related data and authentication state.
- *
- * Responsibilities:
- * - Resets the user store to its initial empty state
- * - Resets the filter service page state
- * - Tears down active EventSource connections
- * - Clears the authentication token from the auth store
- * - Removes the persisted auth token from local storage
- *
- * Behavior:
- * - Fully de-authenticates the user
- * - Should be called on manual logout or session expiration
- *
- * @function logout
- * @returns {void}
- */
-export function logout() {
-    Object.assign(user, {
-        name: "",
-        email: "",
-        role: "",
-        loaded: false,
-        phone: "",
-        address: "",
-        lastFetched: 0
-    });
-
-    resetPageState();
-    teardownEventSource();
-
-    Object.assign(auth, { token: "" });
-    clearValue("authToken");
 }
 
 /**

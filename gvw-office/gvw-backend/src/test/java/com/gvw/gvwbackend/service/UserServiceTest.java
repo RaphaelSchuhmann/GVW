@@ -15,29 +15,35 @@ import com.gvw.gvwbackend.model.Member;
 import com.gvw.gvwbackend.model.Role;
 import com.gvw.gvwbackend.model.User;
 import com.gvw.gvwbackend.model.helper.Database;
+import com.gvw.gvwbackend.util.HashUtil;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
 
   @Mock private DbService dbService;
 
-  @Mock private PasswordEncoder passwordEncoder;
-
   @Mock private MailService mailService;
 
   @Mock private SseService sseService;
 
   @Mock private UserMapper userMapper;
+
+  @Mock private AuthenticationCacheService authenticationCacheService;
+
+  @Mock private HashUtil hashUtil;
 
   @InjectMocks private UserService userService;
 
@@ -48,17 +54,15 @@ class UserServiceTest {
   void setUp() {
     user = new User();
     user.setId("user-1");
-    user.setUserId("auth-user-1");
     user.setEmail("test@example.com");
     user.setName("John Doe");
     user.setPassword("encodedPassword");
     user.setRole(Role.MEMBER);
     user.setUserActive(true);
-    user.setChangePassword(false);
-    user.setFirstLogin(false);
     user.setPhone("123456789");
     user.setAddress("123 Street");
     user.setMemberId("member-1");
+    user.setTokenVersion(0);
 
     member = new Member();
     member.setId("member-1");
@@ -68,13 +72,9 @@ class UserServiceTest {
 
   @Test
   void getUser_Success() {
-    when(dbService.findByQuery(
-            Database.USERS,
-            Map.of("selector", Map.of("userId", "auth-user-1"), "limit", 1),
-            User.class))
-        .thenReturn(List.of(user));
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
 
-    UserResponseDTO result = userService.getUser("auth-user-1");
+    UserResponseDTO result = userService.getUser("user-1");
 
     assertEquals("test@example.com", result.email());
     assertEquals("member", result.role());
@@ -134,14 +134,31 @@ class UserServiceTest {
   void addOrphanedUser_Success() {
     AddUserRequestDTO request =
         new AddUserRequestDTO("Jane Doe", "jane@example.com", "987654321", "456 Avenue", "MEMBER");
+    AtomicReference<String> rawToken = new AtomicReference<>();
     when(dbService.findByQuery(
             Database.USERS, Map.of("selector", Map.of("email", "jane@example.com")), User.class))
         .thenReturn(List.of());
+    when(hashUtil.createHash(anyString()))
+        .thenAnswer(
+            invocation -> {
+              rawToken.set(invocation.getArgument(0));
+              return "token-hash";
+            });
 
     userService.addOrphanedUser(request);
 
-    verify(dbService).insert(eq(Database.USERS), any(User.class));
-    verify(mailService).sendMail(anyString(), anyString(), anyString(), anyMap());
+    ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+    verify(dbService).insert(eq(Database.USERS), userCaptor.capture());
+    User created = userCaptor.getValue();
+    assertEquals("token-hash", created.getPasswordResetToken());
+    assertNotNull(created.getPasswordResetExpiresAt());
+    assertTrue(
+        created.getPasswordResetExpiresAt().isAfter(Instant.now().plus(19, ChronoUnit.MINUTES)));
+
+    ArgumentCaptor<Map> mailParams = ArgumentCaptor.forClass(Map.class);
+    verify(mailService)
+        .sendMail(eq("jane@example.com"), anyString(), eq("mail/newUser"), mailParams.capture());
+    assertTrue(((String) mailParams.getValue().get("url")).contains(rawToken.get()));
     verify(sseService).sendRefresh("USER");
   }
 
@@ -206,15 +223,30 @@ class UserServiceTest {
 
   @Test
   void resetPasswordUsingId_Success() {
+    AtomicReference<String> rawToken = new AtomicReference<>();
     when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
-    when(passwordEncoder.encode(anyString())).thenReturn("new-encoded-password");
     when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
+    when(hashUtil.createHash(anyString()))
+        .thenAnswer(
+            invocation -> {
+              rawToken.set(invocation.getArgument(0));
+              return "token-hash";
+            });
 
     String result = userService.resetPasswordUsingId("user-1");
 
     assertEquals("2-def", result);
-    assertTrue(user.getChangePassword());
-    verify(mailService).sendMail(anyString(), anyString(), anyString(), anyMap());
+    assertEquals(1, user.getTokenVersion());
+    assertEquals("token-hash", user.getPasswordResetToken());
+    assertNotNull(user.getPasswordResetExpiresAt());
+    assertTrue(user.getPasswordResetExpiresAt().isAfter(Instant.now().plus(9, ChronoUnit.MINUTES)));
+    verify(authenticationCacheService).updateCachedVersion("user-1", user);
+
+    ArgumentCaptor<Map> mailParams = ArgumentCaptor.forClass(Map.class);
+    verify(mailService)
+        .sendMail(
+            eq("test@example.com"), anyString(), eq("mail/resetPassword"), mailParams.capture());
+    assertTrue(((String) mailParams.getValue().get("url")).contains(rawToken.get()));
   }
 
   @Test
@@ -229,18 +261,34 @@ class UserServiceTest {
 
   @Test
   void resetPasswordUsingMemberId_Success() {
+    AtomicReference<String> rawToken = new AtomicReference<>();
     when(dbService.findByQuery(
             Database.USERS,
             Map.of("selector", Map.of("memberId", "member-1"), "limit", 1),
             User.class))
         .thenReturn(List.of(user));
-    when(passwordEncoder.encode(anyString())).thenReturn("new-encoded-password");
     when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
+    when(hashUtil.createHash(anyString()))
+        .thenAnswer(
+            invocation -> {
+              rawToken.set(invocation.getArgument(0));
+              return "token-hash";
+            });
 
     String result = userService.resetPasswordUsingMemberId("member-1");
 
     assertEquals("2-def", result);
-    verify(mailService).sendMail(anyString(), anyString(), anyString(), anyMap());
+    assertEquals(1, user.getTokenVersion());
+    assertEquals("token-hash", user.getPasswordResetToken());
+    assertNotNull(user.getPasswordResetExpiresAt());
+    assertTrue(user.getPasswordResetExpiresAt().isAfter(Instant.now().plus(9, ChronoUnit.MINUTES)));
+    verify(authenticationCacheService).updateCachedVersion("user-1", user);
+
+    ArgumentCaptor<Map> mailParams = ArgumentCaptor.forClass(Map.class);
+    verify(mailService)
+        .sendMail(
+            eq("test@example.com"), anyString(), eq("mail/resetPassword"), mailParams.capture());
+    assertTrue(((String) mailParams.getValue().get("url")).contains(rawToken.get()));
   }
 
   @Test
@@ -271,6 +319,36 @@ class UserServiceTest {
     String result = userService.updateUser(request);
 
     assertEquals("2-def", result);
+    assertEquals(0, user.getTokenVersion());
+    verify(authenticationCacheService, never()).updateCachedVersion(anyString(), any(User.class));
+    verify(sseService).sendRefresh("USER");
+  }
+
+  @Test
+  void updateUser_RoleChanged_IncrementsTokenVersion() {
+    UpdateUserAdminRequestDTO request =
+        new UpdateUserAdminRequestDTO(
+            "user-1",
+            "1-abc",
+            "Updated Name",
+            "new@example.com",
+            "987654321",
+            "456 Avenue",
+            "ADMIN");
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
+    when(dbService.findByQuery(
+            Database.MEMBERS, Map.of("selector", Map.of("_id", "member-1")), Member.class))
+        .thenReturn(List.of());
+    when(dbService.findByQuery(
+            Database.USERS, Map.of("selector", Map.of("email", "new@example.com")), User.class))
+        .thenReturn(List.of(user));
+    when(dbService.update(Database.USERS, "user-1", user)).thenReturn("2-def");
+
+    String result = userService.updateUser(request);
+
+    assertEquals("2-def", result);
+    assertEquals(1, user.getTokenVersion());
+    verify(authenticationCacheService).updateCachedVersion("user-1", user);
     verify(sseService).sendRefresh("USER");
   }
 
@@ -303,6 +381,7 @@ class UserServiceTest {
     userService.deleteUser("user-1");
 
     verify(dbService).delete(Database.USERS, "user-1", user.getRev());
+    verify(authenticationCacheService).removeEntry("user-1");
     verify(sseService).sendRefresh("USER");
   }
 
@@ -323,13 +402,9 @@ class UserServiceTest {
 
   @Test
   void resolveUserIdToEmail_Success() {
-    when(dbService.findByQuery(
-            Database.USERS,
-            Map.of("selector", Map.of("userId", "auth-user-1"), "limit", 1),
-            User.class))
-        .thenReturn(List.of(user));
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
 
-    String result = userService.resolveUserIdToEmail("auth-user-1");
+    String result = userService.resolveUserIdToEmail("user-1");
 
     assertEquals("test@example.com", result);
   }
@@ -343,40 +418,95 @@ class UserServiceTest {
 
   @Test
   void resolveUserIdToEmail_NotFound_ReturnsEmptyString() {
-    when(dbService.findByQuery(
-            Database.USERS,
-            Map.of("selector", Map.of("userId", "non-existent"), "limit", 1),
-            User.class))
-        .thenReturn(List.of());
-
     String result = userService.resolveUserIdToEmail("non-existent");
 
     assertEquals("", result);
   }
 
   @Test
-  void getUserByUserId_Success() {
-    when(dbService.findByQuery(
-            Database.USERS,
-            Map.of("selector", Map.of("userId", "auth-user-1"), "limit", 1),
-            User.class))
-        .thenReturn(List.of(user));
+  void getUserById_Success() {
+    when(dbService.findById(Database.USERS, "user-1", User.class)).thenReturn(user);
 
-    User result = userService.getUserByUserId("auth-user-1", ErrorAction.READ_ONE);
+    User result = userService.getUserById("user-1", ErrorAction.READ_ONE);
 
     assertEquals("user-1", result.getId());
   }
 
   @Test
-  void getUserByUserId_NotFound_ThrowsNotFound() {
+  void getUserById_NotFound_ThrowsNotFound() {
+    assertThrows(
+        NotFoundException.class,
+        () -> userService.getUserById("non-existent", ErrorAction.READ_ONE));
+  }
+
+  @Test
+  void resolveEmailToUser_Success() {
     when(dbService.findByQuery(
             Database.USERS,
-            Map.of("selector", Map.of("userId", "non-existent"), "limit", 1),
+            Map.of("selector", Map.of("email", "test@example.com"), "limit", 1),
+            User.class))
+        .thenReturn(List.of(user));
+
+    User result = userService.resolveEmailToUser("test@example.com", ErrorAction.AUTH);
+
+    assertEquals("user-1", result.getId());
+  }
+
+  @Test
+  void resolveEmailToUser_BlankEmail_ThrowsIllegalArgumentException() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> userService.resolveEmailToUser(" ", ErrorAction.AUTH));
+  }
+
+  @Test
+  void resolveEmailToUser_NotFound_ThrowsNotFound() {
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("email", "unknown@example.com"), "limit", 1),
             User.class))
         .thenReturn(List.of());
 
     assertThrows(
         NotFoundException.class,
-        () -> userService.getUserByUserId("non-existent", ErrorAction.READ_ONE));
+        () -> userService.resolveEmailToUser("unknown@example.com", ErrorAction.AUTH));
+  }
+
+  @Test
+  void addLinkedUser_Inactive_DoesNotSendEmail() {
+    AddMemberRequestDTO memberRequest =
+        new AddMemberRequestDTO(
+            "Jane",
+            "Doe",
+            "jane@example.com",
+            "987654321",
+            "456 Avenue",
+            "Alto",
+            "inactive",
+            "MEMBER",
+            "1995-01-01",
+            "2021-01-01",
+            false,
+            "");
+    when(dbService.findByQuery(
+            Database.USERS, Map.of("selector", Map.of("email", "jane@example.com")), User.class))
+        .thenReturn(List.of());
+
+    userService.addLinkedUser(memberRequest, "member-1");
+
+    verify(dbService).insert(eq(Database.USERS), any(User.class));
+    verify(mailService, never()).sendMail(anyString(), anyString(), anyString(), anyMap());
+    verify(sseService).sendRefresh("USER");
+  }
+
+  @Test
+  void resetPasswordUsingMemberId_NotFound_ThrowsNotFound() {
+    when(dbService.findByQuery(
+            Database.USERS,
+            Map.of("selector", Map.of("memberId", "missing"), "limit", 1),
+            User.class))
+        .thenReturn(List.of());
+
+    assertThrows(NotFoundException.class, () -> userService.resetPasswordUsingMemberId("missing"));
   }
 }

@@ -79,7 +79,8 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers(
                         "/auth/login",
-                        "/auth/changePw",
+                        "/auth/trigger/reset",
+                        "/auth/change-password",
                         "/settings/get",
                         "/sync/stream",
                         "/emergency/use",

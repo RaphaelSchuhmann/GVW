@@ -88,7 +88,7 @@ export async function apiGetReport(id) {
  * The raw response and parsed response body.
  */
 export async function apiDeepSearchReport(query, signal) {
-    const resp = await httpGet(`${apiUrl}/report/search?q=${query}`, "", true, signal);
+    const resp = await httpGet(`${apiUrl}/report/search?q=${query}`, true, signal);
     if (!resp) return { resp: null, body: null };
     const body = await parseBodySafe(resp);
     return { resp, body };
@@ -193,7 +193,7 @@ export async function apiUpdateReportDescription(reportId, rev, description) {
  * The raw response and parsed response body.
  */
 export async function apiUploadReportAttachments(formData, reportId) {
-    const resp = await httpPatch(`${apiUrl}/report/${reportId}/update/attachments`, formData, "", true, true);
+    const resp = await httpPatch(`${apiUrl}/report/${reportId}/update/attachments`, formData, true, true);
     if (!resp) return { resp: null, body: null };
     const body = await parseBodySafe(resp);
     return { resp, body };
@@ -219,7 +219,7 @@ export async function apiUploadReportAttachments(formData, reportId) {
  * @returns {Promise<{resp: Response|null, body: any|null}>}
  */
 export async function apiUpdateReport(formData) {
-    const resp = await httpPatch(`${apiUrl}/report/update`, formData, "", true, true);
+    const resp = await httpPatch(`${apiUrl}/report/update`, formData, true, true);
     if (!resp) return { resp: null, body: null };
     const body = await parseBodySafe(resp);
     return { resp, body };

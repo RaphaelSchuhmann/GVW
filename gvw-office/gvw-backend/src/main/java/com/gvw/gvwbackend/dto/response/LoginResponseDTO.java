@@ -1,4 +1,5 @@
 package com.gvw.gvwbackend.dto.response;
 
-public record LoginResponseDTO(
-    String authToken, boolean changePassword, boolean firstLogin, String rev) {}
+import java.time.Instant;
+
+public record LoginResponseDTO(String token, Instant lockedUntil) {}

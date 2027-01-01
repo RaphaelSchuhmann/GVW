@@ -20,7 +20,7 @@
     ></button>
     
     <div
-        class="fixed z-50 bg-white rounded-1 shadow-md min-w-45"
+        class="fixed z-50 bg-white rounded-1 shadow-sm min-w-45"
         {...{ style: `top:${y}px; left:${x}px` }}
         role="menu"
         tabindex="-1"
