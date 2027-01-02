@@ -91,20 +91,6 @@
             const arrayBuffer = await fileBlob.arrayBuffer();
             const data = new Uint8Array(arrayBuffer);
             api.load(data);
-
-            if (!soundFontLoaded) {
-                fetch("/alphatab/soundfont/sonivox.sf2")
-                    .then((res) => {
-                        if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-                        return res.arrayBuffer();
-                    })
-                    .then((sfData) => {
-                        api.loadSoundFont(new Uint8Array(sfData));
-                    })
-                    .catch((err) => {
-                        console.error("[alphaTab] Error fetching SoundFont file:", err);
-                    });
-            }
         } catch (err) {
             console.error("[alphaTab] Error reading file blob:", err);
         }

@@ -105,6 +105,22 @@ cd gvw-backend
 docker compose up -d        # CouchDB on localhost:5984
 ```
 
+Then initialize the databases, default settings, and admin user with `scripts/dbSetup.py` (located one level above this repository):
+
+```bash
+cd ..
+export COUCHDB_USERNAME=admin
+export COUCHDB_PASSWORD=admin
+export GVW_ADMIN_EMAIL=admin@example.com
+export GVW_ADMIN_NAME="Admin"
+export GVW_ADMIN_PASSWORD=<password>
+python3 scripts/dbSetup.py
+```
+
+Optional: `COUCHDB_URL` (default `http://127.0.0.1:5984`), `GVW_ADMIN_PHONE`, `GVW_ADMIN_ADDRESS`.
+
+Note: rerunning the script deletes and recreates the `general` document in the `app_settings` database with the default settings, so any customized settings are reset.
+
 ### 2. Backend
 
 ```bash
