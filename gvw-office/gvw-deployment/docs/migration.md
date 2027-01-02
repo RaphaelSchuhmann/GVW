@@ -34,8 +34,8 @@ type Migration struct {
 
 ### Value coercion
 
-- `valueEquals` compares loosely: JSON numbers compare as float64, bools via `ParseBool`, `nil` equals `""`/`"null"`.
-- `coerceLike` types the written value after the *existing* value in that document (float → `ParseFloat`, bool → `ParseBool`, else raw string). Empty raw value writes `nil` for float/bool fields, `""` otherwise.
+- `valueEquals` compares loosely: JSON numbers compare numerically — both `float64` and `json.Number` (the type `DbClient` produces via `UseNumber`) are parsed and compared as floats, bools via `ParseBool`, `nil` equals `""`/`"null"`.
+- `coerceLike` types the written value after the *existing* value in that document: existing `float64` → `ParseFloat`, existing `json.Number` → validated as a number and written back as `json.Number` (preserving CouchDB's number representation), existing bool → `ParseBool`, anything else → raw string. Empty raw value writes `nil` for float/`json.Number`/bool fields, `""` otherwise.
 - For `ADD`, `Schema.CoerceValue` interprets `defaultValue` per the schema type: numbers via `ParseInt`/`ParseFloat` (rejecting NaN/Inf), bools via `ParseBool`, arrays/maps/models via single-value JSON decode (`decoder.UseNumber`, must be exactly one JSON value). Unparseable values pass through unchanged so the conformance check flags them.
 
 ## Field Path Syntax
@@ -93,8 +93,11 @@ Synchronous, **uncancellable** (`context.Background()` — comment: "an aborted 
 1. Same planning as dry run (`BuildPlans`), then a **fresh read-only pre-flight** against current data — data may have changed since the dry run.
 2. `CreateBackupOfDatabase` for every affected DB → `<db>_backup` via CouchDB `_replicate`, verified by `doc_count` equality.
 3. `ExecuteMigrationsOnDatabase` per DB (sorted by DB name): stream all docs via `_find` (page size 100, bookmark pagination), skip `_design/` docs, apply migrations, conformance-check, and `_bulk_docs` only changed docs (batches of 100 via `BatchProcessor`).
-4. On any failure: `RestoreDatabasesFromBackup` for all backups, then `ClearDatabaseBackups`, then return error.
-5. On success: return `map[prodDB]backupDB` — the deployment manager keeps these until the deployment fully succeeds, then calls `ClearDatabaseBackups`. If a later deployment stage fails, `rollback` calls `RestoreDatabasesFromBackup`.
+4. On failure, behavior depends on *when* it happened:
+   - **Before any writes** (planning, pre-flight, or backup creation): no restore is invoked. A backup-creation failure only deletes the backups already made (`ClearDatabaseBackups`) — nothing was migrated yet.
+   - **During writes**: `RestoreDatabasesFromBackup` restores every backup, then `ClearDatabaseBackups` deletes them.
+   - **If a restore itself fails**: restoration stops at the first failing database (later DBs are not attempted), `ClearDatabaseBackups` is skipped so all `<db>_backup` databases are **retained**, and the error is wrapped in `CodeMigrationEngineDbRestoreFailed`. The deployment manager treats this as fatal → `RECOVERY_REQUIRED` + email; manual recovery from the retained backups is required.
+5. On success: return `map[prodDB]backupDB` — the deployment manager keeps these until the deployment fully succeeds. The backups are cleared (`ClearDatabaseBackups`) only **after the post-deploy health check passes and before the maintenance flag is disabled**. If a later deployment stage fails, `rollback` calls `RestoreDatabasesFromBackup`. Note: if disabling maintenance mode fails after a successful deploy, backups are already deleted — the system enters `RECOVERY_REQUIRED` with no DB backups left for rollback.
 
 ## Per-Document Processing
 
@@ -103,6 +106,7 @@ Synchronous, **uncancellable** (`context.Background()` — comment: "an aborted 
 - Documents are deep-cloned before each migration so `before`/`after` snapshots stay independent (`deepCloneMap`).
 - After **each** migration, `ValidateMigrationApplication` verifies the transformation: only allowed paths changed (`onlyPathsChanged` via `flattenDoc`), values match expectations (e.g. ADD must equal the computed default, RENAME must preserve the value).
 - After **all** migrations, `checkConformance` requires the doc to match **at least one** root model of that DB (`Schema.CheckDocument`): unknown members rejected (except `_`-prefixed CouchDB fields like `_id`, `_rev`, `_deleted`), wrong types rejected, `null`/missing always OK. Integers are checked lexically (`jsonNumberIsInteger`) so `42.0` and `1e3` count as integers.
+- **Conformance is skipped entirely when the DB has no mapped root models** — `checkConformance` returns success if `plan.Models` is empty, which happens when `model_db_map` maps no non-embedded schema model to that database (or the schema doesn't know the mapped names). In that case a passing dry run means the migrations were *applied* without errors, **not** that the resulting documents were schema-checked.
 - Unchanged docs (`reflect.DeepEqual`) are never written — `_rev` stays untouched.
 
 ## Backup & Restore
@@ -115,7 +119,9 @@ Synchronous, **uncancellable** (`context.Background()` — comment: "an aborted 
 
 ### Quirks
 
-- **New documents are not deleted on restore** — docs created after the backup remain. Documented in the code comment; acceptable because migrations don't create docs, but manual writes during a deployment window would survive a rollback.
+- **Restore is not a perfect snapshot rollback** — two asymmetric cases:
+  - **New documents survive**: docs created after the backup are not deleted (migrations don't create docs, but manual writes during a deployment window would survive a rollback).
+  - **Edits to existing documents are lost**: for any doc present in the backup whose current `_rev` differs, restore writes the *backup body* on top of the current rev — so any changes made to that document between backup and restore are silently overwritten. Operators should prevent writes to existing documents during the deployment window (maintenance mode covers the frontend, but direct CouchDB/API writes are not blocked).
 - **`new_edits=false` doesn't work** — the migrated rev is a descendant of the backup rev and would win, hence the rewrite-as-new-edit approach (each restored doc gets a *new* revision on top).
 - **Design docs**: `_find` returns them but they're skipped by `_id` prefix `_design/`; `_all_docs` during restore includes them like any doc.
 - **`longRunningClient` has no timeout at all** — only context cancellation applies. `FindEachByQuery`/replication can hang indefinitely if CouchDB stalls.

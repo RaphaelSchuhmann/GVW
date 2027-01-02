@@ -24,7 +24,9 @@ Each completed stage advances `rs.reached` (a `stage` enum) so rollback knows ho
 
 ### 1. `ensureBuild`
 
-If `./builds/<id>/` with `schema.json` exists → reuse. Otherwise calls `buildManager.TriggerBuild(id, commit, true)` (synchronous-report mode) and re-checks `buildExists`. Failure → `DEPLOY_CodeNoBuildFound` or mapped build error.
+If `./builds/<id>/` with `schema.json` exists → reuse. Otherwise calls `buildManager.TriggerBuild(id, commit, true)` and re-checks `buildExists`. Failure → `DEPLOY_CodeNoBuildFound` or mapped build error.
+
+**Quirk — the fallback build is fire-and-forget**: `TriggerBuild` always runs the pipeline in a goroutine and returns `nil` immediately, so `buildExists` is re-checked microseconds later, long before `schema.json` could exist. In practice the fallback **always** fails with `DEPLOY_CodeNoBuildFound` (the orphaned build keeps running in the background and may even succeed afterwards, leaving artifacts for a *future* deploy of the same id). Operators must run `POST /build/{deploymentId}/{commitHash}` and wait for the `SUCCESSFUL` status callback **before** deploying — do not rely on the deploy endpoint to build for you.
 
 ### 2. Maintenance flag
 
@@ -37,6 +39,7 @@ If `./builds/<id>/` with `schema.json` exists → reuse. Otherwise calls `buildM
 ### 4. Install artifacts (`installArtifacts`)
 
 - Backend: `mkdir -p <backend_dir>/<appVersion>/` + copy `builds/<id>/bin/gvw-backend.jar` there. Versioned dirs accumulate — old jars are never cleaned up.
+- **`appVersion` must resolve to a directory distinct from the currently active version.** There is no check: if `appVersion` equals the version `BACKEND_JAR` currently points to, `CopyFile` truncates the live jar in place (`os.Create` → `io.Copy`). A failed or interrupted copy then leaves the *active* backend pointing at a partial/corrupt jar — and rollback can't help, since `prevJarPath` is that same file. Always deploy with a fresh version string.
 - Frontend: `backupFrontend()` empties `<frontend_backup_dir>` then copies current `<frontend_dir>` into it (fresh backup every deploy, never merged). Then `EmptyDir(<frontend_dir>)` + `CopyDirContents(builds/<id>/bin/frontend → <frontend_dir>)`.
 - If the frontend install fails, it **immediately tries `restoreFrontend()`**; only if that also fails is `CodeDeploymentManagerFatalError` returned → `RECOVERY_REQUIRED` + email.
 
@@ -72,11 +75,11 @@ Edits `config.backend_env` (an env file read by systemd): finds the line startin
 
 Then `rollbackAndAbort` disables the nginx flag and reports `StatusFailed` + the original error code. If `disableNginxFlag` fails during rollback → combined error code (`CombineErrors`) and `RECOVERY_REQUIRED`.
 
-If `rollback` itself returns false at any step → maintenance flag **stays enabled**, `RECOVERY_REQUIRED` is persisted, email sent. First `markRecoveryRequired` reason wins.
+If `rollback` itself returns false at any step → maintenance flag **stays enabled**, `RECOVERY_REQUIRED` is persisted, email sent — and `rollbackAndAbort` returns **without calling `updateDeployment`**, so Java never receives a `StatusFailed` callback on this path (the deployment will appear stuck/in-progress on the Java side until the state is cleared manually). First `markRecoveryRequired` reason wins.
 
 ### Quirks
 
-- **Rollback order caveat**: DB restore happens *before* backend restart but *after* artifact restore — correct, since the old backend expects old data.
+- **Rollback order**: when `rs.reached >= stageBackendSwitched`, the sequence is: stop backend → restore DBs from backup → restore frontend from backup → switch `BACKEND_JAR` back → start backend. Database restoration happens **before** frontend artifact restoration — a failure at any step leaves a partial rollback (e.g. DBs restored but frontend still new, or frontend restored but old backend not yet started), which is why each step aborts the whole rollback and flags `RECOVERY_REQUIRED`.
 - **`stageBackendSwitched` requires `prevJarPath != ""`** — if the env file had no `BACKEND_JAR` line (first-ever deploy), rollback can't switch back and fails → recovery required. First deploys have no rollback target by design.
 - **Rollback doesn't re-verify health** — it starts the old backend and trusts `systemctl start` + the startup delay; no health check on the way back.
 - **`rs.restoreDBs` uses `context.Background()`** — rollback DB restores are also uncancellable.

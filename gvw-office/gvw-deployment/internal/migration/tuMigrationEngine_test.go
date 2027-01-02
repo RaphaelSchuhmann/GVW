@@ -2,6 +2,7 @@ package migration
 
 import (
 	"context"
+	"encoding/json"
 	gvwErrors "gvw/gvw-deployment/internal/utils/errors"
 	"testing"
 )
@@ -593,6 +594,42 @@ func TestApplyConditionalMigration(t *testing.T) {
 		}
 		if out["kind"] != "big" {
 			t.Errorf("expected kind=big, got %v", out["kind"])
+		}
+	})
+
+	t.Run("json.Number condition value", func(t *testing.T) {
+		doc := map[string]any{"count": json.Number("5")}
+		m := conditionalMigration("count", "5", "kind", "big", "kind", "small", false)
+		out, err := e.applyConditionalMigration(doc, m)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if out["kind"] != "big" {
+			t.Errorf("expected kind=big, got %v", out["kind"])
+		}
+	})
+
+	t.Run("json.Number branch value stays numeric", func(t *testing.T) {
+		doc := map[string]any{"type": "a", "count": json.Number("1")}
+		m := conditionalMigration("type", "a", "count", "42", "count", "0", false)
+		out, err := e.applyConditionalMigration(doc, m)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if out["count"] != json.Number("42") {
+			t.Errorf("expected count=json.Number(42), got %v (%T)", out["count"], out["count"])
+		}
+	})
+
+	t.Run("json.Number empty branch value writes nil", func(t *testing.T) {
+		doc := map[string]any{"type": "a", "count": json.Number("1")}
+		m := conditionalMigration("type", "a", "count", "", "count", "0", false)
+		out, err := e.applyConditionalMigration(doc, m)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if out["count"] != nil {
+			t.Errorf("expected count=nil, got %v (%T)", out["count"], out["count"])
 		}
 	})
 

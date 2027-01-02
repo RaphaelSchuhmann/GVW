@@ -8,31 +8,31 @@ It exposes a small localhost-only HTTP API that the Java backend calls to trigge
 
 - [Architecture Overview](#architecture-overview)
 - [Quick Start](#quick-start)
-- [Configuration](#configuration)
-  - [config.json reference](docs/config.md)
-- [HTTP API](docs/api.md)
-  - [Endpoints](docs/api.md#endpoints)
-  - [Middleware & security](docs/api.md#middleware--security)
-  - [Outbound clients](docs/api.md#outbound-clients)
-- [Build System](docs/build.md)
-  - [Pipeline](docs/build.md#pipeline)
-  - [Git clone strategy](docs/build.md#git-clone-strategy)
-  - [Model schema generation](docs/build.md#model-schema-generation)
-- [Migration System](docs/migration.md)
-  - [Migration model & actions](docs/migration.md#migration-model--actions)
-  - [Field path syntax](docs/migration.md#field-path-syntax)
-  - [Dry run vs. real run](docs/migration.md#dry-run-vs-real-run)
-  - [Backup & restore](docs/migration.md#backup--restore)
-- [Deployment Pipeline](docs/deployment.md)
-  - [Pipeline stages](docs/deployment.md#pipeline-stages)
-  - [Rollback](docs/deployment.md#rollback)
-  - [Recovery state machine](docs/deployment.md#recovery-state-machine)
-  - [Systemd & nginx integration](docs/deployment.md#systemd--nginx-integration)
-- [Utilities](docs/utils.md)
-  - [Command executor](docs/utils.md#command-executor)
-  - [Filesystem wrapper](docs/utils.md#filesystem-wrapper)
-  - [Logger](docs/utils.md#logger)
-  - [Error codes](docs/utils.md#error-codes)
+- [Configuration](config.md)
+  - [config.json reference](config.md#field-reference)
+- [HTTP API](api.md)
+  - [Endpoints](api.md#endpoints)
+  - [Middleware & security](api.md#middleware--security)
+  - [Outbound clients](api.md#outbound-clients)
+- [Build System](build.md)
+  - [Pipeline](build.md#pipeline)
+  - [Git clone strategy](build.md#git-clone-strategy)
+  - [Model schema generation](build.md#model-schema-generation)
+- [Migration System](migration.md)
+  - [Migration model & actions](migration.md#migration-model--actions)
+  - [Field path syntax](migration.md#field-path-syntax)
+  - [Dry run vs. real run](migration.md#dry-run-vs-real-run)
+  - [Backup & restore](migration.md#backup--restore)
+- [Deployment Pipeline](deployment.md)
+  - [Pipeline stages](deployment.md#pipeline-stages)
+  - [Rollback](deployment.md#rollback)
+  - [Concurrency & state gate](deployment.md#concurrency--state-gate)
+  - [Systemd & nginx integration](deployment.md#systemd--nginx-integration)
+- [Utilities](utils.md)
+  - [Command executor](utils.md#command-executor)
+  - [Filesystem wrapper](utils.md#filesystem-wrapper)
+  - [Logger](utils.md#logger)
+  - [Error codes](utils.md#error-codes)
 - [Known Quirks & Gotchas](#known-quirks--gotchas)
 
 ## Architecture Overview
@@ -72,7 +72,7 @@ task test      # go test ./...
 task test-verbose
 ```
 
-The server reads `./config.json` (relative to the working directory) at startup. See [config.md](docs/config.md) for every field. The HTTP server binds to `127.0.0.1:<port>` — it is **not** reachable from the network.
+The server reads `./config.json` (relative to the working directory) at startup. See [config.md](config.md) for every field. The HTTP server binds to `127.0.0.1:<port>` — it is **not** reachable from the network.
 
 ## Known Quirks & Gotchas
 

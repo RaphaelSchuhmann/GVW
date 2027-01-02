@@ -2,6 +2,7 @@ package migration
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	gvwErrors "gvw/gvw-deployment/internal/utils/errors"
 	"reflect"
@@ -395,6 +396,13 @@ func matchesRaw(val any, raw string) bool {
 	case float64:
 		f, err := strconv.ParseFloat(raw, 64)
 		return err == nil && f == v
+	case json.Number:
+		f, err := v.Float64()
+		if err != nil {
+			return false
+		}
+		e, err := strconv.ParseFloat(raw, 64)
+		return err == nil && f == e
 	case bool:
 		b, err := strconv.ParseBool(raw)
 		return err == nil && b == v

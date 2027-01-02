@@ -48,7 +48,8 @@ So **localhost check runs first**, then logging, then routes.
 
 - Parses `r.RemoteAddr` host via `net.SplitHostPort`; parse failure → `403`.
 - Requires `ip.IsLoopback()` — only `127.0.0.0/8` (and `::1`) pass.
-- The server itself binds `127.0.0.1` only, so this is belt-and-suspenders (also guards against reverse-proxy misconfigurations forwarding external requests — though `RemoteAddr` would then be the proxy's IP, which must itself be loopback).
+- The server itself binds `127.0.0.1` only, so this is belt-and-suspenders on top of the bind address.
+- **It does not protect against reverse proxies**: `RemoteAddr` is the direct peer's address, so a proxy running on localhost makes every forwarded request appear loopback. The deploy, build, and recovery routes (`POST /deploy/...`, `POST /build/...`, `GET /deploy/clear/recovery`) must never be exposed through a proxy without access control in front of them.
 - Quirk: log message has a typo `"Faialed to parse RemoteAddr"`.
 
 ### `LoggingMiddleware`
