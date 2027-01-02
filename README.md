@@ -16,9 +16,10 @@ Features include:
 - Document and content management
 - Organization tools
 - Administrative workflows
-- Customizable interfaces
 
 GVW Office is built with a modern web stack and focuses on providing a simple, efficient experience for everyday choir management.
+
+**License:** GNU Affero General Public License v3.0 (AGPL-3.0)
 
 ### GVW Tablet
 
@@ -30,6 +31,10 @@ The goal is to create a reliable device and software ecosystem optimized for mus
 - Annotation capabilities
 - A distraction-free experience
 - Integration with the wider GVW ecosystem
+
+**License:** GNU General Public License v3.0 (GPL-3.0)
+
+**Details:** [README.md for GVW-Office](./gvw-office/README.md)
 
 ## Technology
 
@@ -44,13 +49,15 @@ Each project contains its own technical documentation and setup instructions.
 
 ## Repository Structure
 
-```
+```text
 gvw/
-├── gvw-office/       # Organization management platform
-├── gvw-tablet/       # Digital sheet music device platform
+├── gvw-office/       # Organization management platform (AGPL-3.0)
+├── gvw-tablet/       # Digital sheet music device platform (GPL-3.0)
 └── ...
 ```
 
-## License
+## Licensing
 
-License This project is released under the GPLv3 License.
+The GVW Platform contains multiple independently licensed projects. Each project is distributed under its respective license, as specified above and in the corresponding `LICENSE.txt` file within its directory.
+
+Third-party dependencies and assets may be subject to their own licenses. Refer to the respective project's third-party notices for additional licensing information.
