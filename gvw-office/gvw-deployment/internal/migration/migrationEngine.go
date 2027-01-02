@@ -2,6 +2,7 @@ package migration
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"gvw/gvw-deployment/internal/api/client"
@@ -487,6 +488,13 @@ func valueEquals(actual any, expected string) bool {
 	case float64:
 		f, err := strconv.ParseFloat(expected, 64)
 		return err == nil && v == f
+	case json.Number:
+		f, err := v.Float64()
+		if err != nil {
+			return false
+		}
+		e, err := strconv.ParseFloat(expected, 64)
+		return err == nil && f == e
 	case bool:
 		b, err := strconv.ParseBool(expected)
 		return err == nil && v == b
@@ -500,7 +508,7 @@ func valueEquals(actual any, expected string) bool {
 func coerceLike(existing any, raw string) (any, error) {
 	if raw == "" {
 		switch existing.(type) {
-		case float64, bool:
+		case float64, json.Number, bool:
 			return nil, nil
 		}
 		return "", nil
@@ -508,6 +516,11 @@ func coerceLike(existing any, raw string) (any, error) {
 	switch existing.(type) {
 	case float64:
 		return strconv.ParseFloat(raw, 64)
+	case json.Number:
+		if _, err := strconv.ParseFloat(raw, 64); err != nil {
+			return nil, err
+		}
+		return json.Number(raw), nil
 	case bool:
 		return strconv.ParseBool(raw)
 	default:
