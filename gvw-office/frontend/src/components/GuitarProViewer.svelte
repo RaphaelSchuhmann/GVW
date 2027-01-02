@@ -32,7 +32,7 @@
                 enableAnimatedBeatCursor: true,
                 scrollElement: scrollContainer,
                 scrollMode: "Continuous",
-                soundFont: "/alphatab/soundfont/sonivox.sf2"
+                soundFont: "/alphatab/soundfont/default.sf3"
             }
         });
 
@@ -131,9 +131,13 @@
     <div class="relative z-50 flex items-center w-full">
         <div class="flex items-center gap-3 w-full">
             <button
-                onclick={togglePlayPause}
+                onclick={(event) => {
+                    togglePlayPause();
+                    event.currentTarget.blur();
+                }}
                 disabled={!isReady}
-                class="flex rounded-2 justify-center items-center p-2 bg-gv-primary hover:bg-gv-primary-hover disabled:opacity-50 text-white cursor-pointer disabled:cursor-not-allowed"
+                class="flex rounded-2 justify-center items-center p-2 bg-gv-primary hover:bg-gv-primary-hover
+                disabled:opacity-50 text-white cursor-pointer disabled:cursor-not-allowed"
             >
                 <span class="material-symbols-rounded text-icon-dt-4">{isPlaying ? 'pause' : 'play_arrow'}</span>
             </button>
